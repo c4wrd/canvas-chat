@@ -33,7 +33,7 @@ repos:
                 - eslint@10.16.0
                 - eslint-plugin-jsdoc@65.7.1
                 - globals@17.15.0
-                - jsdom@24.0.0
+                - jsdom@31.0.1
     - repo: https://github.com/gitleaks/gitleaks
       rev: v8.21.2
       hooks:
