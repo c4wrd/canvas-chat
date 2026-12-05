@@ -383,6 +383,16 @@
                         />
                     </div>
                     <div id="model-selector-provider-filters" class="model-selector-provider-filters"></div>
+                    <div class="model-selector-sort-row">
+                        <label for="model-selector-sort">Sort by</label>
+                        <select id="model-selector-sort" class="model-selector-sort">
+                            <option value="default">Default</option>
+                            <option value="intelligence">Intelligence (highest first)</option>
+                            <option value="cost">Cost (cheapest first)</option>
+                            <option value="speed">Speed (fastest first)</option>
+                        </select>
+                        <span class="model-selector-legend">Cost, Smarts and Speed are relative estimates, not benchmarks.</span>
+                    </div>
                     <div id="model-selector-recent-section" class="model-selector-section" style="display: none">
                         <h3>Recent</h3>
                         <div id="model-selector-recent-list" class="model-selector-list"></div>
