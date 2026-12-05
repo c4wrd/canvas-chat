@@ -29,7 +29,7 @@ class TestGenerateTitleRequest:
         request = GenerateTitleRequest(content="Test")
 
         assert hasattr(request, "model")
-        assert request.model == "openai/gpt-4o-mini"
+        assert request.model == "openai/gpt-6-luna"
 
     def test_generate_title_request_has_api_key_field(self):
         """Test that api_key field exists and is optional."""

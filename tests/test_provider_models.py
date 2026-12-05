@@ -166,8 +166,8 @@ def test_provider_models_openrouter_routes_and_merges_registry(monkeypatch):
     # Dynamically-fetched model is present.
     assert "openrouter/openai/gpt-4o" in ids
     # Static registry models for OpenRouter should be merged in (not duplicated).
-    assert "openrouter/openai/gpt-4o-mini" in ids
-    assert "openrouter/anthropic/claude-3.5-sonnet" in ids
+    assert "openrouter/openai/gpt-6-luna" in ids
+    assert "openrouter/anthropic/claude-sonnet-5.5" in ids
     # All merged entries share the OpenRouter provider name.
     assert all(m["provider"] == "OpenRouter" for m in data)
 
@@ -270,3 +270,116 @@ def test_anthropic_static_provider_models_include_opus_4_8():
     assert by_id["anthropic/claude-sonnet-5"]["supports_reasoning"] is True
     assert by_id["anthropic/claude-sonnet-5"]["supports_xhigh_reasoning"] is True
     assert by_id["anthropic/claude-sonnet-5"]["supports_vision"] is True
+
+
+NEW_FRONTIER_MODELS = [
+    ("anthropic/claude-fable-5-2", "Claude Fable 5.2", "Anthropic", 1000000, True),
+    ("anthropic/claude-opus-5-5", "Claude Opus 5.5", "Anthropic", 1000000, True),
+    ("anthropic/claude-sonnet-5-5", "Claude Sonnet 5.5", "Anthropic", 1000000, True),
+    ("anthropic/claude-haiku-5-5", "Claude Haiku 5.5", "Anthropic", 1000000, True),
+    ("openai/gpt-6.2-astra", "GPT-6.2 Astra", "OpenAI", 1050000, True),
+    ("openai/gpt-6.2-sol", "GPT-6.2 Sol", "OpenAI", 1050000, True),
+    ("openai/gpt-6.1-terra", "GPT-6.1 Terra", "OpenAI", 1050000, True),
+    ("openai/gpt-6-luna", "GPT-6 Luna", "OpenAI", 1050000, True),
+    ("gemini/gemini-4-neon", "Gemini 4 Neon", "Google", 1048576, True),
+    ("gemini/gemini-4-hydrogen", "Gemini 4 Hydrogen", "Google", 1048576, True),
+    ("gemini/gemini-4-carbon", "Gemini 4 Carbon", "Google", 1048576, False),
+    ("gemini/gemini-3.8-flash", "Gemini 3.8 Flash", "Google", 1048576, False),
+]
+
+
+def test_model_registry_includes_latest_frontier_models():
+    """Static registry should expose each provider's newest models."""
+    by_id = {model["id"]: model for model in app_module.MODEL_REGISTRY}
+
+    for model_id, name, provider, ctx, xhigh in NEW_FRONTIER_MODELS:
+        model = by_id[model_id]
+        assert model["name"] == name
+        assert model["provider"] == provider
+        assert model["context_window"] == ctx
+        assert model["supports_reasoning"] is True
+        assert model.get("supports_xhigh_reasoning", False) is xhigh
+        assert model["supports_vision"] is True
+
+
+def test_anthropic_static_list_matches_registry():
+    """The Anthropic provider list should mirror the registry's Anthropic entries."""
+    registry = [m for m in app_module.MODEL_REGISTRY if m["provider"] == "Anthropic"]
+    assert app_module.ANTHROPIC_MODELS == registry
+
+
+def test_model_registry_drops_retired_models():
+    """Models that providers have shut down should not be offered."""
+    ids = {model["id"] for model in app_module.MODEL_REGISTRY}
+    ids |= {model["id"] for model in app_module.ANTHROPIC_MODELS}
+    retired = {
+        "openai/gpt-3.5-turbo",
+        "openai/gpt-4-turbo",
+        "anthropic/claude-3-opus-20240229",
+        "anthropic/claude-3-5-haiku-20241022",
+        "anthropic/claude-3-5-sonnet-20241022",
+        "anthropic/claude-3-7-sonnet-20250219",
+        "anthropic/claude-sonnet-4-20250514",
+        "anthropic/claude-opus-4-20250514",
+        "anthropic/claude-sonnet-4-5-20250929",
+        "gemini/gemini-1.5-pro",
+        "gemini/gemini-1.5-flash",
+        "gemini/gemini-2.0-flash",
+        "gemini/gemini-3.1-flash-lite-preview",
+        "groq/llama-3.1-70b-versatile",
+        "groq/mixtral-8x7b-32768",
+        "openrouter/anthropic/claude-3.5-sonnet",
+        "openrouter/google/gemini-2.0-flash-exp:free",
+    }
+    assert not ids & retired
+
+
+def test_context_window_fallback_for_new_families():
+    """Unknown variants of new families should get the right context window."""
+    get = app_module.get_context_window
+    assert get("openai/gpt-6.3-nova") == 1050000
+    assert get("groq/openai/gpt-oss-120b") == 131072
+    assert get("anthropic/claude-opus-5-6") == 1000000
+    assert get("anthropic/claude-haiku-5-6") == 1000000
+    assert get("gemini/gemini-4-xenon") == 1048576
+
+
+def test_new_claude_models_drop_temperature_via_litellm():
+    """LiteLLM must strip temperature for Claude models that reject sampling params.
+
+    The app hard-codes temperature for titles/summaries and relies on
+    litellm.drop_params to remove it for models that return a 400.
+    """
+    from litellm.llms.anthropic.chat.transformation import AnthropicConfig
+
+    for model in ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"):
+        mapped = AnthropicConfig().map_openai_params(
+            {"temperature": 0.3}, {}, model, drop_params=True
+        )
+        assert "temperature" not in mapped
+
+    mapped = AnthropicConfig().map_openai_params(
+        {"reasoning_effort": "high"}, {}, "claude-opus-5-5", drop_params=True
+    )
+    assert mapped["thinking"]["type"] == "adaptive"
+    assert mapped["output_config"]["effort"] == "high"
+
+
+def test_helper_reasoning_limits_for_reasoning_models():
+    """Short helper calls on reasoning models get low effort and room to answer."""
+    kwargs = {"model": "gemini/gemini-4-neon", "max_tokens": 50}
+    app_module.apply_helper_reasoning_limits(kwargs)
+    assert kwargs["reasoning_effort"] == "low"
+    assert kwargs["max_tokens"] == app_module.HELPER_REASONING_MIN_MAX_TOKENS
+
+    kwargs = {"model": "anthropic/claude-opus-5-5", "max_tokens": 30}
+    app_module.apply_helper_reasoning_limits(kwargs)
+    assert kwargs["reasoning_effort"] == "low"
+    assert kwargs["max_tokens"] >= 2048
+
+
+def test_helper_reasoning_limits_leave_plain_models_alone():
+    """Non-reasoning models keep their original small budget and no effort."""
+    kwargs = {"model": "openai/gpt-4o-mini", "max_tokens": 50}
+    app_module.apply_helper_reasoning_limits(kwargs)
+    assert kwargs == {"model": "openai/gpt-4o-mini", "max_tokens": 50}

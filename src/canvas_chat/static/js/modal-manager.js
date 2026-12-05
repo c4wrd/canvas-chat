@@ -428,7 +428,7 @@ class ModalManager {
 
         const defaultOpt = document.createElement('option');
         defaultOpt.value = '';
-        defaultOpt.textContent = 'Default (openai/gpt-4o-mini)';
+        defaultOpt.textContent = 'Default (openai/gpt-6-luna)';
         select.appendChild(defaultOpt);
 
         for (const model of this.app.availableModels || []) {

@@ -130,17 +130,16 @@ class PerplexityFeature extends FeaturePlugin {
                                 <label for="perplexity-model">Model</label>
                                 <select id="perplexity-model" class="perplexity-select">
                                     <option value="perplexity/sonar">Sonar</option>
-                                    <option value="anthropic/claude-opus-4-5">Claude Opus 4.5</option>
-                                    <option value="anthropic/claude-sonnet-4-5">Claude Sonnet 4.5</option>
-                                    <option value="anthropic/claude-haiku-4-5">Claude Haiku 4.5</option>
-                                    <option value="openai/gpt-5.2">GPT-5.2</option>
-                                    <option value="openai/gpt-5.1">GPT-5.1</option>
-                                    <option value="openai/gpt-5-mini">GPT-5 Mini</option>
-                                    <option value="google/gemini-3-pro-preview">Gemini 3 Pro Preview</option>
-                                    <option value="google/gemini-3-flash-preview">Gemini 3 Flash Preview</option>
-                                    <option value="google/gemini-2.5-pro">Gemini 2.5 Pro</option>
-                                    <option value="google/gemini-2.5-flash">Gemini 2.5 Flash</option>
-                                    <option value="xai/grok-4-1-fast-non-reasoning" selected>Grok 4.1 Fast (Default)</option>
+                                    <option value="anthropic/claude-opus-5-5">Claude Opus 5.5</option>
+                                    <option value="anthropic/claude-sonnet-5-5">Claude Sonnet 5.5</option>
+                                    <option value="anthropic/claude-haiku-5-5">Claude Haiku 5.5</option>
+                                    <option value="openai/gpt-6.2-astra">GPT-6.2 Astra</option>
+                                    <option value="openai/gpt-6.2-sol">GPT-6.2 Sol</option>
+                                    <option value="openai/gpt-6-luna">GPT-6 Luna</option>
+                                    <option value="google/gemini-4-neon">Gemini 4 Neon</option>
+                                    <option value="google/gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                                    <option value="google/gemini-3.8-flash">Gemini 3.8 Flash</option>
+                                    <option value="xai/grok-4.7" selected>Grok 4.7 (Default)</option>
                                 </select>
                             </div>
 

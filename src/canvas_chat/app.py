@@ -383,7 +383,7 @@ class ChatRequest(BaseModel):
     """Request body for chat endpoint."""
 
     messages: list[Message]
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     # None means: don't send a temperature and let the provider use its own
@@ -404,7 +404,7 @@ class SummarizeRequest(BaseModel):
     """Request body for summarize endpoint."""
 
     messages: list[Message]
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     node_id: str | None = None
@@ -676,6 +676,42 @@ class CommitteeRequest(BaseModel):
 MODEL_REGISTRY: list[dict] = [
     # OpenAI
     {
+        "id": "openai/gpt-6.2-astra",
+        "name": "GPT-6.2 Astra",
+        "provider": "OpenAI",
+        "context_window": 1050000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "openai/gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "provider": "OpenAI",
+        "context_window": 1050000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "openai/gpt-6.1-terra",
+        "name": "GPT-6.1 Terra",
+        "provider": "OpenAI",
+        "context_window": 1050000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "openai/gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "provider": "OpenAI",
+        "context_window": 1050000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "openai/gpt-5.6-sol-pro",
         "name": "GPT-5.6 Sol Pro",
         "provider": "OpenAI",
@@ -740,35 +776,58 @@ MODEL_REGISTRY: list[dict] = [
     },
     {
         "id": "openai/gpt-4o",
-        "name": "GPT-4o",
+        "name": "GPT-4o (deprecated)",
         "provider": "OpenAI",
         "context_window": 128000,
         "supports_vision": True,
     },
     {
         "id": "openai/gpt-4o-mini",
-        "name": "GPT-4o Mini",
+        "name": "GPT-4o Mini (deprecated)",
         "provider": "OpenAI",
         "context_window": 128000,
         "supports_vision": True,
-    },
-    {
-        "id": "openai/gpt-4-turbo",
-        "name": "GPT-4 Turbo",
-        "provider": "OpenAI",
-        "context_window": 128000,
-        "supports_vision": True,
-    },
-    {
-        "id": "openai/gpt-3.5-turbo",
-        "name": "GPT-3.5 Turbo",
-        "provider": "OpenAI",
-        "context_window": 16385,
     },
     # Anthropic
     {
+        "id": "anthropic/claude-fable-5-2",
+        "name": "Claude Fable 5.2",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-fable-5-1",
+        "name": "Claude Fable 5.1",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "anthropic/claude-fable-5",
         "name": "Claude Fable 5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-opus-5-5",
+        "name": "Claude Opus 5.5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-opus-5",
+        "name": "Claude Opus 5",
         "provider": "Anthropic",
         "context_window": 1000000,
         "supports_reasoning": True,
@@ -802,6 +861,15 @@ MODEL_REGISTRY: list[dict] = [
         "supports_vision": True,
     },
     {
+        "id": "anthropic/claude-sonnet-5-5",
+        "name": "Claude Sonnet 5.5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "anthropic/claude-sonnet-5",
         "name": "Claude Sonnet 5",
         "provider": "Anthropic",
@@ -819,70 +887,76 @@ MODEL_REGISTRY: list[dict] = [
         "supports_vision": True,
     },
     {
-        "id": "anthropic/claude-sonnet-4-5-20250929",
-        "name": "Claude Sonnet 4.5",
+        "id": "anthropic/claude-haiku-5-5",
+        "name": "Claude Haiku 5.5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-haiku-4-5",
+        "name": "Claude Haiku 4.5",
         "provider": "Anthropic",
         "context_window": 200000,
         "supports_reasoning": True,
         "supports_vision": True,
     },
     {
-        "id": "anthropic/claude-opus-4-5-20251101",
-        "name": "Claude Opus 4.5",
+        "id": "anthropic/claude-opus-4-5",
+        "name": "Claude Opus 4.5 (deprecated)",
         "provider": "Anthropic",
         "context_window": 200000,
         "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-4-20250514",
-        "name": "Claude Opus 4",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-sonnet-4-20250514",
-        "name": "Claude Sonnet 4",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-7-sonnet-20250219",
-        "name": "Claude 3.7 Sonnet",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-5-sonnet-20241022",
-        "name": "Claude 3.5 Sonnet",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-5-haiku-20241022",
-        "name": "Claude 3.5 Haiku",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-opus-20240229",
-        "name": "Claude 3 Opus",
-        "provider": "Anthropic",
-        "context_window": 200000,
         "supports_vision": True,
     },
     # Google
     {
+        "id": "gemini/gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "gemini/gemini-4-hydrogen",
+        "name": "Gemini 4 Hydrogen",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "gemini/gemini-4-carbon",
+        "name": "Gemini 4 Carbon",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "gemini/gemini-3.8-flash",
+        "name": "Gemini 3.8 Flash",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "gemini/gemini-3.7-flash",
         "name": "Gemini 3.7 Flash",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "gemini/gemini-3.6-flash",
+        "name": "Gemini 3.6 Flash",
         "provider": "Google",
         "context_window": 1048576,
         "supports_reasoning": True,
@@ -897,6 +971,14 @@ MODEL_REGISTRY: list[dict] = [
         "supports_vision": True,
     },
     {
+        "id": "gemini/gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash Lite",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "gemini/gemini-3.1-pro-preview",
         "name": "Gemini 3.1 Pro Preview",
         "provider": "Google",
@@ -905,8 +987,8 @@ MODEL_REGISTRY: list[dict] = [
         "supports_vision": True,
     },
     {
-        "id": "gemini/gemini-3.1-flash-lite-preview",
-        "name": "Gemini 3.1 Flash Lite Preview",
+        "id": "gemini/gemini-3.1-flash-lite",
+        "name": "Gemini 3.1 Flash Lite",
         "provider": "Google",
         "context_window": 1048576,
         "supports_reasoning": True,
@@ -944,39 +1026,26 @@ MODEL_REGISTRY: list[dict] = [
         "supports_reasoning": True,
         "supports_vision": True,
     },
-    {
-        "id": "gemini/gemini-2.0-flash",
-        "name": "Gemini 2.0 Flash",
-        "provider": "Google",
-        "context_window": 1048576,
-        "supports_vision": True,
-    },
-    {
-        "id": "gemini/gemini-1.5-pro",
-        "name": "Gemini 1.5 Pro",
-        "provider": "Google",
-        "context_window": 2000000,
-        "supports_vision": True,
-    },
-    {
-        "id": "gemini/gemini-1.5-flash",
-        "name": "Gemini 1.5 Flash",
-        "provider": "Google",
-        "context_window": 1000000,
-        "supports_vision": True,
-    },
     # Groq
     {
-        "id": "groq/llama-3.1-70b-versatile",
-        "name": "Llama 3.1 70B",
+        "id": "groq/openai/gpt-oss-120b",
+        "name": "GPT-OSS 120B",
         "provider": "Groq",
-        "context_window": 128000,
+        "context_window": 131072,
+        "supports_reasoning": True,
     },
     {
-        "id": "groq/mixtral-8x7b-32768",
-        "name": "Mixtral 8x7B",
+        "id": "groq/openai/gpt-oss-20b",
+        "name": "GPT-OSS 20B",
         "provider": "Groq",
-        "context_window": 32768,
+        "context_window": 131072,
+        "supports_reasoning": True,
+    },
+    {
+        "id": "groq/llama-3.3-70b-versatile",
+        "name": "Llama 3.3 70B",
+        "provider": "Groq",
+        "context_window": 131072,
     },
     # GitHub Models (requires GitHub PAT with models:read scope)
     {
@@ -1005,44 +1074,48 @@ MODEL_REGISTRY: list[dict] = [
     },
     # OpenRouter (aggregates many upstream providers behind one API)
     {
-        "id": "openrouter/openai/gpt-4o",
-        "name": "GPT-4o (via OpenRouter)",
+        "id": "openrouter/openai/gpt-6-sol",
+        "name": "GPT-6 Sol (via OpenRouter)",
         "provider": "OpenRouter",
-        "context_window": 128000,
+        "context_window": 1050000,
+        "supports_reasoning": True,
         "supports_vision": True,
     },
     {
-        "id": "openrouter/openai/gpt-4o-mini",
-        "name": "GPT-4o Mini (via OpenRouter)",
+        "id": "openrouter/openai/gpt-6-luna",
+        "name": "GPT-6 Luna (via OpenRouter)",
         "provider": "OpenRouter",
-        "context_window": 128000,
+        "context_window": 1050000,
+        "supports_reasoning": True,
         "supports_vision": True,
     },
     {
-        "id": "openrouter/anthropic/claude-3.5-sonnet",
-        "name": "Claude 3.5 Sonnet (via OpenRouter)",
+        "id": "openrouter/anthropic/claude-sonnet-5.5",
+        "name": "Claude Sonnet 5.5 (via OpenRouter)",
         "provider": "OpenRouter",
-        "context_window": 200000,
+        "context_window": 1000000,
+        "supports_reasoning": True,
         "supports_vision": True,
     },
     {
-        "id": "openrouter/google/gemini-2.0-flash-exp:free",
-        "name": "Gemini 2.0 Flash (free, via OpenRouter)",
+        "id": "openrouter/google/gemini-3.8-flash",
+        "name": "Gemini 3.8 Flash (via OpenRouter)",
         "provider": "OpenRouter",
         "context_window": 1048576,
+        "supports_reasoning": True,
         "supports_vision": True,
     },
     {
         "id": "openrouter/meta-llama/llama-3.3-70b-instruct",
         "name": "Llama 3.3 70B (via OpenRouter)",
         "provider": "OpenRouter",
-        "context_window": 128000,
+        "context_window": 131072,
     },
     {
-        "id": "openrouter/deepseek/deepseek-chat",
-        "name": "DeepSeek Chat (via OpenRouter)",
+        "id": "openrouter/deepseek/deepseek-v4-flash",
+        "name": "DeepSeek V4 Flash (via OpenRouter)",
         "provider": "OpenRouter",
-        "context_window": 64000,
+        "context_window": 1048576,
     },
 ]
 
@@ -1286,6 +1359,8 @@ PROVIDER_REGISTRY_NAME = {
 # Context windows for known models (used as fallback)
 KNOWN_CONTEXT_WINDOWS = {
     # More-specific patterns first (dict iteration order preserved in Python 3.7+)
+    "gpt-oss": 131072,
+    "gpt-6": 1050000,
     "gpt-5": 1050000,
     "gpt-4o": 128000,
     "gpt-4o-mini": 128000,
@@ -1293,7 +1368,9 @@ KNOWN_CONTEXT_WINDOWS = {
     "gpt-4": 8192,
     "gpt-3.5-turbo": 16385,
     "claude-fable-5": 1000000,
+    "claude-opus-5": 1000000,
     "claude-sonnet-5": 1000000,
+    "claude-haiku-5": 1000000,
     "claude-opus-4-8": 1000000,
     "claude-opus-4-7": 1000000,
     "claude-opus-4-6": 1000000,
@@ -1302,6 +1379,7 @@ KNOWN_CONTEXT_WINDOWS = {
     "claude-3.5": 200000,
     "claude-sonnet-4": 200000,
     "claude-opus-4": 200000,
+    "gemini-4": 1048576,
     "gemini-3": 1048576,
     "gemini-2.5": 1048576,
     "gemini-2.0": 1048576,
@@ -1310,6 +1388,41 @@ KNOWN_CONTEXT_WINDOWS = {
     "llama": 128000,
     "mixtral": 32768,
 }
+
+
+# Floor for max_tokens on short helper calls (titles, summaries, query refinement)
+# when the model reasons. Thinking tokens count against max_tokens, so newer
+# models that think by default (Claude 5.5, GPT-6, Gemini 4) can spend a small
+# budget entirely on reasoning and return no text at all.
+HELPER_REASONING_MIN_MAX_TOKENS = 2048
+
+
+def _model_supports_reasoning(model_id: str) -> bool:
+    """Best-effort check for whether a model reasons (registry, then LiteLLM)."""
+    for entry in MODEL_REGISTRY:
+        if entry["id"] == model_id:
+            return bool(entry.get("supports_reasoning"))
+    try:
+        return bool(litellm.supports_reasoning(model=model_id))
+    except Exception:
+        return False
+
+
+def apply_helper_reasoning_limits(kwargs: dict) -> dict:
+    """Keep short helper calls from returning empty text on reasoning models.
+
+    For reasoning models, request low effort and raise max_tokens to a floor
+    that leaves room for both thinking and the answer. Non-reasoning models
+    are left unchanged. Mutates and returns kwargs.
+    """
+    if not _model_supports_reasoning(kwargs.get("model", "")):
+        return kwargs
+    kwargs.setdefault("reasoning_effort", "low")
+    if kwargs.get("max_tokens") is not None:
+        kwargs["max_tokens"] = max(
+            kwargs["max_tokens"], HELPER_REASONING_MIN_MAX_TOKENS
+        )
+    return kwargs
 
 
 def get_context_window(model_id: str) -> int:
@@ -1562,8 +1675,44 @@ async def fetch_google_models(api_key: str) -> list[dict]:
 # Anthropic doesn't have a models list API, so we use a static list
 ANTHROPIC_MODELS = [
     {
+        "id": "anthropic/claude-fable-5-2",
+        "name": "Claude Fable 5.2",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-fable-5-1",
+        "name": "Claude Fable 5.1",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "anthropic/claude-fable-5",
         "name": "Claude Fable 5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-opus-5-5",
+        "name": "Claude Opus 5.5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-opus-5",
+        "name": "Claude Opus 5",
         "provider": "Anthropic",
         "context_window": 1000000,
         "supports_reasoning": True,
@@ -1597,6 +1746,15 @@ ANTHROPIC_MODELS = [
         "supports_vision": True,
     },
     {
+        "id": "anthropic/claude-sonnet-5-5",
+        "name": "Claude Sonnet 5.5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "anthropic/claude-sonnet-5",
         "name": "Claude Sonnet 5",
         "provider": "Anthropic",
@@ -1614,64 +1772,28 @@ ANTHROPIC_MODELS = [
         "supports_vision": True,
     },
     {
-        "id": "anthropic/claude-sonnet-4-5-20250929",
-        "name": "Claude Sonnet 4.5",
+        "id": "anthropic/claude-haiku-5-5",
+        "name": "Claude Haiku 5.5",
+        "provider": "Anthropic",
+        "context_window": 1000000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "anthropic/claude-haiku-4-5",
+        "name": "Claude Haiku 4.5",
         "provider": "Anthropic",
         "context_window": 200000,
         "supports_reasoning": True,
         "supports_vision": True,
     },
     {
-        "id": "anthropic/claude-opus-4-5-20251101",
-        "name": "Claude Opus 4.5",
+        "id": "anthropic/claude-opus-4-5",
+        "name": "Claude Opus 4.5 (deprecated)",
         "provider": "Anthropic",
         "context_window": 200000,
         "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-4-20250514",
-        "name": "Claude Opus 4",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-sonnet-4-20250514",
-        "name": "Claude Sonnet 4",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-7-sonnet-20250219",
-        "name": "Claude 3.7 Sonnet",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-5-sonnet-20241022",
-        "name": "Claude 3.5 Sonnet",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-5-haiku-20241022",
-        "name": "Claude 3.5 Haiku",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-3-opus-20240229",
-        "name": "Claude 3 Opus",
-        "provider": "Anthropic",
-        "context_window": 200000,
         "supports_vision": True,
     },
 ]
@@ -2345,6 +2467,7 @@ Summary:"""
         "max_tokens": 500,
         "metadata": _trace_metadata("summarize", request),
     }
+    apply_helper_reasoning_limits(kwargs)
 
     if request.api_key:
         kwargs["api_key"] = request.api_key
@@ -2469,7 +2592,7 @@ class RefineQueryRequest(BaseModel):
     user_query: str  # What the user typed (e.g., "how does this work?")
     context: str  # The context from selected text or parent nodes
     command_type: str = "search"  # "search", "research", or "factcheck"
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     node_id: str | None = None
@@ -2579,6 +2702,7 @@ Examples:
                 "refine_query", request, command_type=request.command_type
             ),
         }
+        apply_helper_reasoning_limits(kwargs)
 
         # Add API key if provided
         if request.api_key:
@@ -2621,7 +2745,7 @@ Examples:
                 # Remove response_format and retry with regular completion
                 kwargs.pop("response_format", None)
                 response = await litellm.acompletion(**kwargs)
-                refined_query = response.choices[0].message.content.strip()
+                refined_query = (response.choices[0].message.content or "").strip()
 
                 # Remove quotes if the LLM wrapped the query in them
                 if refined_query.startswith('"') and refined_query.endswith('"'):
@@ -2632,7 +2756,7 @@ Examples:
                 "using regular completion"
             )
             response = await litellm.acompletion(**kwargs)
-            refined_query = response.choices[0].message.content.strip()
+            refined_query = (response.choices[0].message.content or "").strip()
 
             # Remove quotes if the LLM wrapped the query in them
             if refined_query.startswith('"') and refined_query.endswith('"'):
@@ -2995,6 +3119,7 @@ async def _llm_text(
     }
     if max_tokens is not None:
         kwargs["max_tokens"] = max_tokens
+        apply_helper_reasoning_limits(kwargs)
     if api_key:
         kwargs["api_key"] = api_key
     if base_url:
@@ -5503,7 +5628,7 @@ class GenerateTitleRequest(BaseModel):
     """Request body for generating a session title."""
 
     content: str  # Summary of conversation content
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     node_id: str | None = None
@@ -5514,7 +5639,7 @@ class GenerateSummaryRequest(BaseModel):
     """Request body for generating a node summary for semantic zoom."""
 
     content: str  # Node content to summarize
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     node_id: str | None = None
@@ -5571,6 +5696,7 @@ Examples of good titles:
             "max_tokens": 50,
             "metadata": _trace_metadata("generate_title", request),
         }
+        apply_helper_reasoning_limits(kwargs)
 
         api_key = get_api_key_for_provider(provider, request.api_key)
         if api_key:
@@ -5582,7 +5708,7 @@ Examples of good titles:
         kwargs = prepare_copilot_openai_request(kwargs, request.model, api_key)
 
         response = await litellm.acompletion(**kwargs)
-        title = response.choices[0].message.content.strip()
+        title = (response.choices[0].message.content or "").strip()
 
         # Clean up any quotes or extra formatting
         title = title.strip("\"'")
@@ -5642,6 +5768,7 @@ Examples:
             "temperature": 0.5,
             "max_tokens": 30,
         }
+        apply_helper_reasoning_limits(kwargs)
 
         api_key = get_api_key_for_provider(provider, request.api_key)
         if api_key:

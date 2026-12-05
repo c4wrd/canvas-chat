@@ -349,7 +349,7 @@ class AgentsFeature extends FeaturePlugin {
                                 <input type="text" id="agents-form-icon" maxlength="4" placeholder="🔬" />
                             </label>
                             <label>Model
-                                <input type="text" id="agents-form-model" placeholder="openai/gpt-4o" />
+                                <input type="text" id="agents-form-model" placeholder="openai/gpt-6.2-sol" />
                             </label>
                             <label>Temperature
                                 <input type="number" id="agents-form-temperature" min="0" max="2" step="0.1" value="0.7" />
@@ -646,7 +646,7 @@ class AgentsFeature extends FeaturePlugin {
         name.value = existing?.name || '';
         slug.value = existing?.slug || '';
         icon.value = existing?.icon || '🤖';
-        model.value = existing?.model || (this.modelPicker?.value || 'openai/gpt-4o');
+        model.value = existing?.model || (this.modelPicker?.value || 'openai/gpt-6.2-sol');
         temperature.value = existing?.temperature ?? 0.7;
         maxIters.value = existing?.max_iterations ?? 25;
         description.value = existing?.description || '';

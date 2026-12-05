@@ -94,7 +94,7 @@ def test_refine_query_request_defaults():
     """Test RefineQueryRequest default values."""
     request = RefineQueryRequest(user_query="research this", context="Some context")
     assert request.command_type == "search"  # default
-    assert request.model == "openai/gpt-4o-mini"  # default
+    assert request.model == "openai/gpt-6-luna"  # default
     assert request.api_key is None
     assert request.base_url is None
 

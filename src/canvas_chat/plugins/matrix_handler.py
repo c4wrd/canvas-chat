@@ -22,7 +22,7 @@ class ParseTwoListsRequest(BaseModel):
 
     contents: list[str]
     context: str
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     node_id: str | None = None
@@ -43,7 +43,7 @@ class MatrixFillRequest(BaseModel):
     col_item: str
     context: str  # User-provided matrix context
     messages: list[Message]  # DAG history for additional context
-    model: str = "openai/gpt-4o-mini"
+    model: str = "openai/gpt-6-luna"
     api_key: str | None = None
     base_url: str | None = None
     node_id: str | None = None

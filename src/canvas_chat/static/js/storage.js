@@ -757,7 +757,7 @@ class Storage {
      * @returns {string}
      */
     getCurrentModel() {
-        return localStorage.getItem('canvas-chat-model') || 'openai/gpt-4o-mini';
+        return localStorage.getItem('canvas-chat-model') || 'openai/gpt-6-luna';
     }
 
     /**
@@ -773,7 +773,7 @@ class Storage {
      * @returns {string}
      */
     getFastModel() {
-        return localStorage.getItem('canvas-chat-fast-model') || 'openai/gpt-4o-mini';
+        return localStorage.getItem('canvas-chat-fast-model') || 'openai/gpt-6-luna';
     }
 
     /**
