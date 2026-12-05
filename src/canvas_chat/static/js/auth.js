@@ -110,8 +110,8 @@ class AuthManager {
 
     /**
      * Register a callback for auth state changes.
-     * @param {function(AuthUser|null): void} callback
-     * @returns {function(): void} Unsubscribe function
+     * @param {(user: AuthUser|null) => void} callback
+     * @returns {() => void} Unsubscribe function
      */
     onAuthStateChanged(callback) {
         this._listeners.push(callback);

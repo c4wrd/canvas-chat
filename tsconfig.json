@@ -28,9 +28,8 @@
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,
         "forceConsistentCasingInFileNames": true,
-        "baseUrl": ".",
         "paths": {
-            "*": ["src/canvas_chat/static/js/*"]
+            "*": ["./src/canvas_chat/static/js/*"]
         }
     },
     "include": [

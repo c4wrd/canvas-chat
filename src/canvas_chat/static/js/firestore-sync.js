@@ -224,8 +224,8 @@ class FirestoreSync {
 
     /**
      * Listen to the session list for real-time updates.
-     * @param {function(Array<Object>): void} callback
-     * @returns {function(): void} Unsubscribe function
+     * @param {(items: Array<Object>) => void} callback
+     * @returns {() => void} Unsubscribe function
      */
     listenToSessionList(callback) {
         const unsubscribe = this.db
@@ -310,8 +310,8 @@ class FirestoreSync {
 
     /**
      * Listen to user's artifacts collection for real-time updates.
-     * @param {function(Array<Object>): void} callback
-     * @returns {function(): void} Unsubscribe function
+     * @param {(items: Array<Object>) => void} callback
+     * @returns {() => void} Unsubscribe function
      */
     listenToArtifacts(callback) {
         const unsubscribe = this.db
