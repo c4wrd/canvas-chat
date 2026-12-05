@@ -5,7 +5,7 @@
 /* Canvas Container */
 #canvas-container {
     position: fixed;
-    top: var(--toolbar-height);
+    top: var(--canvas-top, var(--toolbar-height));
     left: 0;
     right: 0;
     bottom: var(--input-height);
@@ -26,7 +26,7 @@
 /* Grid pattern for canvas (subtle) */
 #canvas {
     background-image:
-        radial-gradient(circle, var(--edge-color-light) 1px, transparent 1px);
+        radial-gradient(circle, color-mix(in srgb, var(--edge-color-light) 65%, transparent) 0.8px, transparent 1px);
     background-size: 24px 24px;
     background-position: center center;
 }
@@ -147,4 +147,31 @@
 
 .edge-arrow {
     fill: var(--edge-color);
+}
+
+.viewport-controls {
+    position: fixed;
+    left: 12px;
+    bottom: calc(var(--input-height) + 12px);
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    z-index: 20;
+    border: 1px solid var(--edge-color-light);
+    border-radius: var(--radius-sm);
+    background: var(--bg-primary);
+}
+
+.viewport-controls button {
+    min-width: 40px;
+    min-height: 40px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+#canvas-container .empty-state button {
+    pointer-events: auto;
 }

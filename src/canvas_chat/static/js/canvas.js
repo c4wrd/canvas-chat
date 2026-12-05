@@ -155,7 +155,7 @@ class Canvas {
             </div>
             <div class="reply-tooltip-input-row">
                 <input type="text" class="reply-tooltip-input" placeholder="Type your reply..." />
-                <button class="reply-tooltip-btn" title="Send (Enter)">→</button>
+                <button class="reply-tooltip-btn" title="Branch from excerpt (Enter)">Branch from excerpt</button>
             </div>
         `;
         this.branchTooltip.style.display = 'none';
@@ -809,6 +809,22 @@ class Canvas {
         if (overlay) {
             overlay.classList.remove('visible');
         }
+    }
+
+    /**
+     * Zoom around the viewport center.
+     * @param {number} factor
+     */
+    zoomBy(factor) {
+        const { x, y, width, height } = this.viewBox;
+        const scale = Math.max(this.minScale, Math.min(this.maxScale, this.scale * factor));
+        const ratio = this.scale / scale;
+        this.scale = scale;
+        this.viewBox.x = x + width * (1 - ratio) / 2;
+        this.viewBox.y = y + height * (1 - ratio) / 2;
+        this.viewBox.width = width * ratio;
+        this.viewBox.height = height * ratio;
+        this.updateViewBox();
     }
 
     /**
@@ -1834,7 +1850,7 @@ class Canvas {
         const wasSelected = this.selectedNodes.has(node.id);
 
         // Remove existing if present
-        this.removeNode(node.id);
+        this.removeNode(node.id, true);
 
         // Wrap node with protocol class
         const wrapped = wrapNode(node);
@@ -1878,7 +1894,8 @@ class Canvas {
         const contentClasses = wrapped.getContentClasses();
 
         // Build action buttons HTML (may be empty for some node types like Matrix)
-        const actionsHtml = actions
+        /** @param {{ id: string, title: string, label: string }[]} items */
+        const renderActions = (items) => items
             .map((action) => {
                 const actionClass =
                     action.id === 'reply'
@@ -1908,7 +1925,7 @@ class Canvas {
                                               : action.id === 'run-code'
                                                 ? 'run-code-btn'
                                                 : '';
-                return `<button class="node-action ${actionClass}" title="${this.escapeHtml(action.title)}">${this.escapeHtml(action.label)}</button>`;
+                return `<button class="node-action ${actionClass}" title="${this.escapeHtml(action.title)}">${this.escapeHtml(action.id === 'reply' ? 'Reply' : action.label)}</button>`;
             })
             .join('');
 
@@ -1927,14 +1944,18 @@ class Canvas {
         // Build content class string (node-content + any extra classes from protocol)
         const contentClassStr = contentClasses ? `node-content ${contentClasses}` : 'node-content';
 
-        // Only render node-actions div if there are actions
-        const actionsSection =
-            actions.length > 0
-                ? `
+        const secondaryActions = actions.filter((action) => action.id !== 'reply');
+        const actionsSection = `
             <div class="node-actions">
-                ${actionsHtml}
-            </div>`
-                : '';
+                ${renderActions(actions.filter((action) => action.id === 'reply'))}
+                <button class="node-action context-toggle" type="button" aria-pressed="${wasSelected}">
+                    ${wasSelected ? 'Remove from context' : 'Add to context'}
+                </button>
+                ${secondaryActions.length ? `<details class="node-more">
+                    <summary>More</summary>
+                    <div class="node-more-actions">${renderActions(secondaryActions)}</div>
+                </details>` : ''}
+            </div>`;
 
         div.innerHTML = `
             <div class="node-summary" title="Double-click to edit title">
@@ -2455,7 +2476,7 @@ class Canvas {
             'click',
             (e) => {
                 // Skip resize handles - they shouldn't select
-                if (e.target.closest('.resize-handle')) return;
+                if (e.target.closest('.resize-handle, .context-toggle, .node-more')) return;
 
                 // Handle tag remove button
                 const removeBtn = e.target.closest('.node-tag-remove');
@@ -2635,6 +2656,13 @@ class Canvas {
                 document.addEventListener('mousemove', onMouseMove);
                 document.addEventListener('mouseup', onMouseUp);
             });
+        });
+
+        div.querySelector('.node-more summary')?.addEventListener('click', (/** @type {Event} */ event) => event.stopPropagation());
+        div.querySelector('.context-toggle')?.addEventListener('click', (/** @type {Event} */ event) => {
+            event.stopPropagation();
+            if (this.selectedNodes.has(node.id)) this.deselectNode(node.id);
+            else this.selectNode(node.id, true);
         });
 
         // Action buttons
@@ -3665,9 +3693,10 @@ class Canvas {
 
     /**
      * Remove a node from the canvas
-     * @param nodeId
+     * @param {string} nodeId
+     * @param {boolean} [preserveSelection]
      */
-    removeNode(nodeId) {
+    removeNode(nodeId, preserveSelection = false) {
         const wrapper = this.nodeElements.get(nodeId);
         if (wrapper) {
             wrapper.remove();
@@ -3682,7 +3711,7 @@ class Canvas {
         }
 
         this._removeDeferredEdgesForNode(nodeId);
-        this.selectedNodes.delete(nodeId);
+        if (!preserveSelection && this.selectedNodes.has(nodeId)) this.deselectNode(nodeId);
     }
 
     /**
@@ -3745,12 +3774,18 @@ class Canvas {
      */
     updateFadedState() {
         const hasSelection = this.selectedNodes.size > 0;
-
         for (const [nodeId, wrapper] of this.nodeElements) {
             const node = wrapper.querySelector('.node');
             if (!node) continue;
 
-            if (hasSelection && !this.selectedNodes.has(nodeId)) {
+            const selected = this.selectedNodes.has(nodeId);
+            const control = node.querySelector('.context-toggle');
+            if (control) {
+                control.setAttribute('aria-pressed', String(selected));
+                control.textContent = selected ? 'Remove from context' : 'Add to context';
+            }
+
+            if (hasSelection && !selected) {
                 node.classList.add('faded');
             } else {
                 node.classList.remove('faded');

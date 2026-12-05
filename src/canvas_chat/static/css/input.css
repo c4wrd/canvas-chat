@@ -592,3 +592,154 @@
     color: var(--text-muted);
     font-size: 13px;
 }
+
+/* Keep the draft, its destination and request controls on one surface. */
+#chat-input-container {
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+}
+
+.chat-input-wrapper {
+    position: relative;
+    display: grid;
+    gap: 5px;
+    padding: 8px 10px;
+    border: 1px solid var(--edge-color-light);
+    border-radius: 16px;
+    background: var(--bg-primary);
+}
+
+#chat-input {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    padding: 8px 4px;
+    font-size: 16px;
+}
+
+.composer-context,
+.composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+#composer-destination {
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.composer-context .context-budget {
+    display: flex;
+    margin-inline-start: auto;
+    min-height: 28px;
+}
+
+.composer-context details ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0;
+    max-height: 96px;
+    overflow: auto;
+    list-style: none;
+    margin: 6px 0;
+}
+
+.composer-context li {
+    display: flex;
+    max-width: 100%;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-sm);
+}
+
+.composer-context li button:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.composer-context button,
+#composer-commands,
+.composer-options summary,
+.composer-context summary {
+    border: 0;
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    cursor: pointer;
+}
+
+.composer-options-panel {
+    position: absolute;
+    inset-inline-start: 8px;
+    bottom: calc(100% + 6px);
+    z-index: 2;
+    width: min(350px, calc(100% - 16px));
+    max-height: min(400px, 45dvh);
+    overflow: auto;
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--edge-color-light);
+    background: var(--bg-primary);
+    box-shadow: 0 8px 28px #0002;
+}
+
+.composer-options-panel .toolbar-status-group {
+    border: 0;
+    padding: 0;
+}
+
+.composer-options-panel :is(.tools-menu, .thinking-menu, .temperature-menu) {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    margin-top: 4px;
+    box-shadow: none;
+}
+
+#model-picker {
+    margin-inline-start: auto;
+    max-width: min(320px, 100%);
+}
+
+#composer-agent,
+#composer-setup {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.composer-actions #send-btn {
+    margin-inline-start: auto;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.chat-input-wrapper :focus-visible,
+.viewport-controls :focus-visible,
+.workspace-menu :focus-visible,
+.workspace-action:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    .composer-context {
+        gap: 4px;
+    }
+
+    .composer-context .budget-bar,
+    #model-picker-provider {
+        display: none;
+    }
+
+    #composer-setup {
+        flex: 1 0 65%;
+    }
+}

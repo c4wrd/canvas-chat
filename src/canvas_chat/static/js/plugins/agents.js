@@ -538,6 +538,7 @@ class AgentsFeature extends FeaturePlugin {
                     const rest = restIdx >= 0 ? current.slice(restIdx + 1) : '';
                     input.value = prefix + rest;
                 }
+                input.dispatchEvent(new Event('input', { bubbles: true }));
                 input.focus();
                 input.setSelectionRange(input.value.length, input.value.length);
                 picker.value = '';

@@ -63,6 +63,7 @@ class SlashCommandMenu {
         this.selectedIndex = 0;
         this.visible = false;
         this.filteredCommands = [];
+        this.preserveDraft = false;
         this.onSelect = null; // Callback when command is selected
         this.justSelected = false; // Flag to prevent immediate send after selection
         this.getHasContext = null; // Callback to check if context is available (selected nodes)
@@ -200,7 +201,8 @@ class SlashCommandMenu {
      */
     selectCommand(input, cmd) {
         // Insert the command with a trailing space
-        input.value = cmd.command + ' ';
+        const draft = this.preserveDraft && !input.value.trimStart().startsWith('/') ? input.value : '';
+        input.value = cmd.command + ' ' + draft;
 
         // Update placeholder to hint at expected input
         if (cmd.placeholder) {
@@ -222,6 +224,13 @@ class SlashCommandMenu {
         if (this.onSelect) {
             this.onSelect(cmd);
         }
+    }
+
+    /** @param {HTMLTextAreaElement} input */
+    openPicker(input) {
+        this.filteredCommands = getAllSlashCommands();
+        this.preserveDraft = true;
+        this.show(input);
     }
 
     /**
@@ -248,6 +257,7 @@ class SlashCommandMenu {
      */
     hide() {
         this.visible = false;
+        this.preserveDraft = false;
         this.menu.style.display = 'none';
         this.activeInput = null;
     }

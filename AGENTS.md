@@ -444,6 +444,12 @@ git commit -m "message"
 
 ## Architecture patterns
 
+### Canvas workspace and composer
+
+- The workspace header exposes canvas creation, sessions, and node search. The Workspace disclosure contains secondary commands.
+- The composer owns request controls and derives its destination and explicit context list from the canvas selection. Inherited context still comes from graph traversal. Use the canvas selection methods for node actions so mouse, keyboard, and touch update the same state.
+- The composer observes header and input height to keep the canvas viewport clear. Viewport controls reuse the canvas view box and fit-to-content behavior.
+
 ### Plugin architecture
 
 Canvas-Chat uses a **three-level plugin architecture** for extensibility:

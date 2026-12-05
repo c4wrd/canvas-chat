@@ -1017,6 +1017,7 @@ class App {
             if (providerEl) providerEl.textContent = 'Settings';
             this.modelPicker.dataset.modelId = '';
         }
+        this.chatInput?.dispatchEvent(new Event('input'));
     }
 
     /** @param {Array<{id: string, supports_reasoning?: boolean, supports_xhigh_reasoning?: boolean, supports_vision?: boolean}>} models */
@@ -1293,7 +1294,7 @@ class App {
                 return; // Menu will handle selection
             }
 
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 this.handleSend();
             }
@@ -1304,6 +1305,8 @@ class App {
             this.chatInput.style.height = 'auto';
             this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 150) + 'px';
         });
+
+        this.setupComposerControls();
 
         // Send button
         this.sendBtn.addEventListener('click', () => this.handleSend());
@@ -1566,7 +1569,16 @@ class App {
 
             // Escape to close modals, popover, search, or clear selection
             if (e.key === 'Escape') {
-                // Priority order: popover > search > any modal > clear selection
+                const disclosure = document.activeElement?.closest(
+                    '.workspace-menu[open], .composer-options[open], .node-more[open], #selected-nodes-indicator[open]'
+                );
+                if (disclosure) {
+                    e.preventDefault();
+                    disclosure.removeAttribute('open');
+                    disclosure.querySelector('summary')?.focus();
+                    this.closeAllAppMenus();
+                    return;
+                }
                 if (this.canvas.isNavPopoverOpen()) {
                     this.canvas.hideNavPopover();
                 } else if (document.querySelector('.menu-trigger[aria-expanded="true"]')) {
@@ -1933,8 +1945,64 @@ class App {
     /**
      *
      */
+    setupComposerControls() {
+        const input = document.querySelector('#chat-input');
+        const model = document.querySelector('#model-picker');
+        const picker = document.querySelector('#agent-picker');
+        const label = document.querySelector('#composer-agent');
+        const setup = document.querySelector('#composer-setup');
+
+        if (!(input instanceof HTMLTextAreaElement && model instanceof HTMLButtonElement &&
+            picker instanceof HTMLSelectElement && label instanceof HTMLElement && setup instanceof HTMLElement)) return;
+
+        const refreshComposer = () => {
+            const slug = input.value.trim().match(/^\/([^\s]+)/)?.[1];
+            const agent = slug && Array.from(picker.options).find((option) => option.value === slug);
+            label.hidden = !agent;
+            label.textContent = agent ? agent.textContent : '';
+            setup.hidden = Boolean(model.dataset.modelId || input.value.trimStart().startsWith('/'));
+        };
+        input.addEventListener('input', refreshComposer);
+        refreshComposer();
+
+        document.getElementById('composer-commands')?.addEventListener('click', () => {
+            input.focus();
+            this.slashCommandMenu.openPicker(input);
+        });
+
+        const disclosures = '.workspace-menu[open], .composer-options[open], .node-more[open]';
+        document.addEventListener('click', (event) => {
+            if (!(event.target instanceof Node)) return;
+            const target = event.target;
+            document.querySelectorAll(disclosures).forEach((element) => {
+                if (!element.contains(target) || (element.matches('.workspace-menu') && target instanceof Element && target.closest('.app-menu-item'))) {
+                    element.removeAttribute('open');
+                }
+            });
+        });
+
+        document.getElementById('canvas-zoom-out')?.addEventListener('click', () => this.canvas?.zoomBy(0.8));
+        document.getElementById('canvas-zoom-in')?.addEventListener('click', () => this.canvas?.zoomBy(1.25));
+        document.getElementById('canvas-fit-all')?.addEventListener('click', () => this.canvas?.fitToContent());
+        const toolbar = document.getElementById('toolbar');
+        const composer = document.getElementById('chat-input-container');
+        if (!toolbar || !composer) return;
+        const syncInsets = new ResizeObserver(() => {
+            document.documentElement.style.setProperty('--canvas-top', toolbar.offsetHeight + 'px');
+            document.documentElement.style.setProperty('--input-height', composer.offsetHeight + 'px');
+            this.canvas?.handleResize();
+        });
+        syncInsets.observe(toolbar);
+        syncInsets.observe(composer);
+    }
+
+    /**
+     *
+     */
     async handleSend() {
-        const content = this.chatInput.value.trim();
+        const input = this.chatInput;
+        if (!(input instanceof HTMLTextAreaElement)) return;
+        const content = input.value.trim();
         if (!content) return;
 
         // Try slash commands first, with context from selected nodes OR text selection
@@ -1966,11 +2034,19 @@ class App {
 
         // Clear input immediately for slash commands (node creation is synchronous)
         if (content.startsWith('/')) {
-            this.chatInput.value = '';
-            this.chatInput.style.height = 'auto';
+            input.value = '';
+            input.style.height = 'auto';
         }
 
         if (await this.tryHandleSlashCommand(content, slashContext)) {
+            input.dispatchEvent(new Event('input'));
+            return;
+        }
+
+        if (!this.getCurrentModel()) {
+            input.value = content;
+            input.dispatchEvent(new Event('input'));
+            this.modalManager.showSettingsModal();
             return;
         }
 
@@ -1978,6 +2054,7 @@ class App {
         let parentIds = this.canvas.getSelectedNodeIds();
 
         // Create human node
+        const isFirstMessage = this.graph.isEmpty();
         const humanNode = createNode(NodeType.HUMAN, content, {
             position: this.graph.autoPosition(parentIds.length > 0 ? parentIds : []),
         });
@@ -1997,7 +2074,8 @@ class App {
         // If no parentIds, humanNode is a root node (no edges created)
 
         // Clear input and selection
-        this.chatInput.value = '';
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
         this.canvas.clearSelection();
 
         // Create AI response node and stream response
@@ -2067,6 +2145,9 @@ class App {
                 });
                 this.saveSession();
                 this.generateNodeSummary(aiNode.id);
+                if (isFirstMessage && this.graph?.getNode(aiNode.id)) {
+                    this.showCanvasHint('Choose Reply on any node to continue from there.', 5000);
+                }
             },
             // onError
             (err) => {
@@ -4587,14 +4668,39 @@ print("Hello from Pyodide!")
 
     /**
      *
-     * @param selectedIds
+     * @param {string[]} selectedIds
      */
     updateSelectedIndicator(selectedIds) {
-        if (selectedIds.length > 0) {
-            this.selectedIndicator.style.display = 'flex';
-            this.selectedCount.textContent = selectedIds.length;
-        } else {
-            this.selectedIndicator.style.display = 'none';
+        const list = document.getElementById('composer-context-list');
+        const destination = document.getElementById('composer-destination');
+        const disclosure = /** @type {HTMLDetailsElement} */ (this.selectedIndicator);
+        if (!list || !destination || !disclosure || !this.selectedCount) return;
+        const hadFocus = list.contains(document.activeElement);
+        list.replaceChildren();
+        const labels = selectedIds.map((id) => {
+            const node = /** @type {import('./graph-types.js').Node | undefined} */ (this.graph?.getNode(id));
+            const title = node?.title || node?.summary || node?.content?.trim().slice(0, 60) || 'Untitled node';
+            const item = document.createElement('li');
+            const locate = document.createElement('button');
+            locate.textContent = title;
+            locate.title = 'Locate ' + title;
+            locate.addEventListener('click', () => this.canvas?.panToNode(id));
+            const remove = document.createElement('button');
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Remove ' + title + ' from context');
+            remove.addEventListener('click', () => this.canvas?.deselectNode(id));
+            item.append(locate, remove);
+            list.append(item);
+            return title;
+        });
+        const count = labels.length;
+        disclosure.hidden = count === 0;
+        disclosure.open = count > 0 && (disclosure.open || (count === 1 && window.innerWidth >= 640));
+        this.selectedCount.textContent = String(count);
+        destination.textContent = count > 1 ? `Combining ${count} nodes` : count ? `Replying to ${labels[0]}` : 'New conversation';
+        if (hadFocus) {
+            if (count) disclosure.querySelector('summary')?.focus();
+            else this.chatInput?.focus();
         }
     }
 
@@ -5080,7 +5186,7 @@ print("Hello from Pyodide!")
         let emptyState = container.querySelector('.empty-state');
 
         if (this.graph.isEmpty()) {
-            const hasApiKeys = storage.hasAnyLLMApiKey();
+            const modelReady = Boolean(this.getCurrentModel());
 
             if (!emptyState) {
                 emptyState = document.createElement('div');
@@ -5088,18 +5194,18 @@ print("Hello from Pyodide!")
                 container.appendChild(emptyState);
             }
 
-            if (hasApiKeys) {
-                // User has API keys configured - show normal onboarding
+            if (modelReady) {
                 emptyState.innerHTML = `
                     <h2>Start a conversation</h2>
                     <p>Type a message below to begin exploring ideas on the canvas.</p>
-                    <p><kbd>Cmd/Ctrl+Click</kbd> to multi-select nodes</p>
+
                 `;
             } else {
                 // No API keys - guide user to settings first
                 emptyState.innerHTML = `
                     <h2>Welcome to Canvas Chat</h2>
-                    <p>To get started, add an API key in <a href="#" class="empty-state-settings-link">Settings</a>.</p>
+                    <p>Connect a model to start your first conversation.</p>
+                    <button type="button" class="primary-btn empty-state-settings-link">Set up a model</button>
                 `;
                 // Add click handler for the settings link
                 const settingsLink = emptyState.querySelector('.empty-state-settings-link');

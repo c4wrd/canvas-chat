@@ -1927,3 +1927,63 @@
         border-left-color: var(--color-primary, #007aff);
     }
 }
+
+.node.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.node-content {
+    line-height: 1.55;
+}
+
+.node.selected .node-actions,
+.node:focus-within .node-actions,
+.node-actions:has(.node-more[open]) {
+    opacity: 1;
+}
+
+.node-more summary {
+    font-size: 12px;
+    padding: 4px 8px;
+    cursor: pointer;
+}
+
+.node-more-actions {
+    position: absolute;
+    bottom: 100%;
+    right: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px;
+    background: var(--bg-primary);
+    border: 1px solid var(--edge-color-light);
+    border-radius: var(--radius-sm);
+}
+
+@media (hover: none) {
+    .node-actions {
+        opacity: 1;
+    }
+}
+
+.zoom-summary .node-actions,
+.zoom-mini .node-actions {
+    position: absolute;
+    inset: auto 0 0;
+    visibility: visible;
+}
+
+.zoom-summary .node-actions > :not(.context-toggle),
+.zoom-mini .node-actions > :not(.context-toggle) {
+    display: none;
+}
+
+.zoom-summary .context-toggle,
+.zoom-mini .context-toggle {
+    pointer-events: auto;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 18px;
+}
