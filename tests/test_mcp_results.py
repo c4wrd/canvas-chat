@@ -8,8 +8,8 @@ from canvas_chat.mcp_client.results import call_tool_result_to_dict
 def _result(content, is_error=False, structured_content=None):
     return types.CallToolResult(
         content=content,
-        isError=is_error,
-        structuredContent=structured_content,
+        is_error=is_error,
+        structured_content=structured_content,
     )
 
 
@@ -56,7 +56,7 @@ def test_is_error_with_no_text_uses_default_message():
 
 def test_image_content_becomes_placeholder():
     result = _result(
-        [types.ImageContent(type="image", data="QUJD", mimeType="image/png")]
+        [types.ImageContent(type="image", data="QUJD", mime_type="image/png")]
     )
     out = call_tool_result_to_dict(result)
     assert "result" in out
@@ -67,7 +67,7 @@ def test_image_content_becomes_placeholder():
 
 def test_audio_content_becomes_placeholder():
     result = _result(
-        [types.AudioContent(type="audio", data="QUJD", mimeType="audio/wav")]
+        [types.AudioContent(type="audio", data="QUJD", mime_type="audio/wav")]
     )
     out = call_tool_result_to_dict(result)
     assert "audio/wav" in out["result"]
@@ -82,7 +82,7 @@ def test_embedded_text_resource_inlined():
 
 def test_embedded_blob_resource_becomes_placeholder():
     resource = types.BlobResourceContents(
-        uri="file:///tmp/x.bin", blob="QUJD", mimeType="application/octet-stream"
+        uri="file:///tmp/x.bin", blob="QUJD", mime_type="application/octet-stream"
     )
     result = _result([types.EmbeddedResource(type="resource", resource=resource)])
     out = call_tool_result_to_dict(result)
@@ -102,7 +102,7 @@ def test_mixed_text_and_image_blocks():
     result = _result(
         [
             types.TextContent(type="text", text="here's the chart"),
-            types.ImageContent(type="image", data="QUJD", mimeType="image/png"),
+            types.ImageContent(type="image", data="QUJD", mime_type="image/png"),
         ]
     )
     out = call_tool_result_to_dict(result)

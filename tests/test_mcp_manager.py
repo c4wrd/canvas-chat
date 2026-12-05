@@ -1,6 +1,6 @@
 """Tests for mcp_client.manager (MCPServerConnection, MCPManager).
 
-Uses an in-process FastMCP server connected via mcp's in-memory transport
+Uses an in-process MCPServer connected via mcp's in-memory transport
 (no subprocesses spawned), injected through MCPServerConnection's
 transport_factory seam.
 """
@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 
 import anyio
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from mcp.shared.memory import create_client_server_memory_streams
 
 from canvas_chat.config import MCPServerConfig
@@ -18,8 +18,8 @@ from canvas_chat.mcp_client.manager import MCPManager, MCPServerConnection
 from canvas_chat.tool_registry import ToolRegistry
 
 
-def _make_test_server() -> FastMCP:
-    server = FastMCP("test-server")
+def _make_test_server() -> MCPServer:
+    server = MCPServer("test-server")
 
     @server.tool()
     def echo(message: str) -> str:
@@ -34,9 +34,9 @@ def _make_test_server() -> FastMCP:
     return server
 
 
-def _memory_transport_factory(fastmcp_server: FastMCP):
+def _memory_transport_factory(fastmcp_server: MCPServer):
     """Build a transport_factory for MCPServerConnection backed by an
-    in-memory FastMCP server (no subprocess, no network)."""
+    in-memory MCPServer (no subprocess, no network)."""
 
     @asynccontextmanager
     async def _transport():
@@ -46,7 +46,7 @@ def _memory_transport_factory(fastmcp_server: FastMCP):
         ):
             server_read, server_write = server_streams
             async with anyio.create_task_group() as tg:
-                mcp_server = fastmcp_server._mcp_server
+                mcp_server = fastmcp_server._lowlevel_server
                 tg.start_soon(
                     lambda: mcp_server.run(
                         server_read,
@@ -98,7 +98,7 @@ class TestMCPServerConnection:
             await conn.start()
             try:
                 result = await conn.call_tool("echo", {"message": "hi"})
-                assert result.isError is False
+                assert result.is_error is False
             finally:
                 await conn.stop()
 
@@ -114,7 +114,7 @@ class TestMCPServerConnection:
             await conn.start()
             try:
                 result = await conn.call_tool("boom", {})
-                assert result.isError is True
+                assert result.is_error is True
             finally:
                 await conn.stop()
 

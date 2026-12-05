@@ -4,9 +4,9 @@ Spawned as an actual subprocess (not the in-memory transport) to exercise
 the real stdio_client/MCPServerConnection path end-to-end.
 """
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("stdio-test-server")
+mcp = MCPServer("stdio-test-server")
 
 
 @mcp.tool()

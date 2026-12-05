@@ -122,7 +122,7 @@ def _make_tool(name="echo", description="Echo input", input_schema=None):
     return types.Tool(
         name=name,
         description=description,
-        inputSchema=input_schema or {"type": "object", "properties": {}},
+        input_schema=input_schema or {"type": "object", "properties": {}},
     )
 
 
@@ -175,7 +175,7 @@ def test_execute_exception_returns_error_dict_not_raise():
 def test_execute_tool_reported_error_maps_to_error_dict():
     result = types.CallToolResult(
         content=[types.TextContent(type="text", text="bad input")],
-        isError=True,
+        is_error=True,
     )
     conn = _FakeConnection(call_tool_result=result)
     plugin = MCPToolPlugin(conn, _make_tool(), "mcp__testserver__echo")

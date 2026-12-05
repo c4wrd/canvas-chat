@@ -1,6 +1,6 @@
 """MCP server session lifecycle management.
 
-The mcp SDK's transports (stdio_client, streamablehttp_client) and
+The mcp SDK's transports (stdio_client, streamable_http_client) and
 ClientSession are async context managers backed by anyio task groups, and
 anyio cancel scopes must be entered and exited in the same task. So each
 configured server gets one dedicated background task (MCPServerConnection)
@@ -23,20 +23,19 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
-from datetime import timedelta
+from collections.abc import AsyncIterator, Callable
 from typing import TYPE_CHECKING, Any
 
+import httpx2
+import mcp.types as types
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import get_default_environment, stdio_client
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import streamable_http_client
 
 from canvas_chat.mcp_client.tool_adapter import MCPToolPlugin, make_tool_id
 from canvas_chat.tool_registry import PRIORITY, ToolRegistry
 
 if TYPE_CHECKING:
-    import mcp.types as types
-
     from canvas_chat.config import MCPServerConfig
 
 logger = logging.getLogger(__name__)
@@ -44,6 +43,9 @@ logger = logging.getLogger(__name__)
 _INITIAL_BACKOFF_SECONDS = 1.0
 _MAX_BACKOFF_SECONDS = 60.0
 _STOP_TIMEOUT_SECONDS = 10.0
+# Same defaults mcp's own HTTP client uses: 30s for connect/write/pool, and a
+# long read timeout because a server may hold its SSE response stream open.
+_HTTP_TIMEOUT = httpx2.Timeout(30.0, read=300.0)
 
 TransportFactory = Callable[[], "contextlib.AbstractAsyncContextManager[Any]"]
 OnToolsChanged = Callable[["MCPServerConnection"], None]
@@ -129,11 +131,19 @@ class MCPServerConnection:
         session = self._session
         if session is None:
             raise RuntimeError(f"MCP server '{self.config.name}' is not connected")
-        return await session.call_tool(
+        result = await session.call_tool(
             tool_name,
             arguments,
-            read_timeout_seconds=timedelta(seconds=self.config.tool_timeout_seconds),
+            read_timeout_seconds=float(self.config.tool_timeout_seconds),
         )
+        # call_tool() only returns other Result types when opted in via
+        # allow_input_required / allow_claimed, which we never pass.
+        if not isinstance(result, types.CallToolResult):
+            raise RuntimeError(
+                f"MCP server '{self.config.name}' returned an unexpected "
+                f"{type(result).__name__} for tool '{tool_name}'"
+            )
+        return result
 
     def _transport_context(self) -> contextlib.AbstractAsyncContextManager[Any]:
         if self._transport_factory is not None:
@@ -143,12 +153,23 @@ class MCPServerConnection:
                 StdioServerParameters(
                     command=self.config.command,
                     args=self.config.args,
-                    env={**get_default_environment(), **self.config.resolve_env()},
+                    # stdio_client layers this over get_default_environment().
+                    env=self.config.resolve_env(),
                 )
             )
-        return streamablehttp_client(
-            self.config.url, headers=self.config.resolve_headers()
-        )
+        return self._http_transport()
+
+    @contextlib.asynccontextmanager
+    async def _http_transport(self) -> AsyncIterator[Any]:
+        # mcp 2 takes headers via a caller-built httpx2 client, whose lifetime
+        # we then own; streamable_http_client leaves a passed-in client open.
+        async with (
+            httpx2.AsyncClient(
+                headers=self.config.resolve_headers(), timeout=_HTTP_TIMEOUT
+            ) as http_client,
+            streamable_http_client(self.config.url, http_client=http_client) as streams,
+        ):
+            yield streams
 
     def _mark_disconnected(self, error: str | None) -> None:
         self._connected = False
@@ -171,9 +192,7 @@ class MCPServerConnection:
                 await asyncio.wait_for(
                     session.initialize(), timeout=self.config.connect_timeout_seconds
                 )
-                list_result = await session.list_tools()
-
-                self._tools = list_result.tools
+                self._tools = await _list_all_tools(session)
                 self._session = session
                 self._connected = True
                 self._last_error = None
@@ -216,6 +235,19 @@ class MCPServerConnection:
             backoff = min(backoff * 2, _MAX_BACKOFF_SECONDS)
 
         self._mark_disconnected(self._last_error)
+
+
+async def _list_all_tools(session: ClientSession) -> list[types.Tool]:
+    """Fetch every page of tools/list."""
+    tools: list[types.Tool] = []
+    cursor: str | None = None
+    while True:
+        params = types.PaginatedRequestParams(cursor=cursor) if cursor else None
+        result = await session.list_tools(params=params)
+        tools.extend(result.tools)
+        cursor = result.next_cursor
+        if not cursor:
+            return tools
 
 
 class MCPManager:

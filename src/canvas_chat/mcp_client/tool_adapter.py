@@ -50,7 +50,7 @@ def make_tool_id(server: str, tool: str) -> str:
 
 
 def sanitize_schema(schema: dict[str, Any] | None) -> dict[str, Any]:
-    """Normalize an MCP tool's inputSchema for OpenAI/LiteLLM function calling.
+    """Normalize an MCP tool's input_schema for OpenAI/LiteLLM function calling.
 
     MCP servers sometimes omit "type": "object", or include JSON-Schema
     metadata keys ("$schema", "$id") that some providers reject when routed
@@ -58,7 +58,7 @@ def sanitize_schema(schema: dict[str, Any] | None) -> dict[str, Any]:
     ``to_openai_tool()``.
 
     Args:
-        schema: The raw JSON Schema from the MCP tool's inputSchema, or None.
+        schema: The raw JSON Schema from the MCP tool's input_schema, or None.
 
     Returns:
         A JSON Schema dict guaranteed to have "type": "object" and a
@@ -101,7 +101,7 @@ class MCPToolPlugin(ToolPlugin):
         self._connection = connection
         self._tool = tool
         self._tool_id = tool_id
-        self._parameters = sanitize_schema(tool.inputSchema)
+        self._parameters = sanitize_schema(tool.input_schema)
 
     def get_name(self) -> str:
         # Must equal the ToolRegistry id: the chat loop executes tools by
