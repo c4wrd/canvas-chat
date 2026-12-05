@@ -238,11 +238,15 @@ def test_model_registry_includes_current_anthropic_and_gemini_models():
     assert by_id["anthropic/claude-sonnet-5"]["supports_xhigh_reasoning"] is True
     assert by_id["anthropic/claude-sonnet-5"]["supports_vision"] is True
 
-    assert by_id["gemini/gemini-3.5-flash"]["name"] == "Gemini 3.5 Flash"
-    assert by_id["gemini/gemini-3.5-flash"]["provider"] == "Google"
-    assert by_id["gemini/gemini-3.5-flash"]["context_window"] == 1048576
-    assert by_id["gemini/gemini-3.5-flash"]["supports_reasoning"] is True
-    assert by_id["gemini/gemini-3.5-flash"]["supports_vision"] is True
+    for model_id, name in [
+        ("gemini/gemini-3.7-flash", "Gemini 3.7 Flash"),
+        ("gemini/gemini-3.5-flash", "Gemini 3.5 Flash"),
+    ]:
+        assert by_id[model_id]["name"] == name
+        assert by_id[model_id]["provider"] == "Google"
+        assert by_id[model_id]["context_window"] == 1048576
+        assert by_id[model_id]["supports_reasoning"] is True
+        assert by_id[model_id]["supports_vision"] is True
 
 
 def test_anthropic_static_provider_models_include_opus_4_8():

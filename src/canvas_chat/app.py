@@ -881,6 +881,14 @@ MODEL_REGISTRY: list[dict] = [
     },
     # Google
     {
+        "id": "gemini/gemini-3.7-flash",
+        "name": "Gemini 3.7 Flash",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "gemini/gemini-3.5-flash",
         "name": "Gemini 3.5 Flash",
         "provider": "Google",
