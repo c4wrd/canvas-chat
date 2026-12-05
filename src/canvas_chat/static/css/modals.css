@@ -133,7 +133,7 @@
 
 .model-selector-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 16px;
     align-items: center;
     width: 100%;
@@ -192,6 +192,92 @@
     white-space: nowrap;
 }
 
+.model-selector-sort-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.model-selector-sort {
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.model-selector-legend {
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+/* At-a-glance stats: fixed-width columns so rows scan like a table */
+.model-selector-stats {
+    display: grid;
+    grid-template-columns: 64px 64px 64px;
+    gap: 12px;
+}
+
+.model-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 32px;
+}
+
+.model-stat-label {
+    color: var(--text-muted);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.model-stat-value {
+    display: flex;
+    align-items: center;
+    height: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.model-stat-cost .on {
+    color: var(--text-primary);
+}
+
+.model-stat-cost .off {
+    color: var(--text-muted);
+    opacity: 0.35;
+}
+
+.model-stat-free {
+    color: var(--accent);
+    letter-spacing: 0;
+}
+
+.model-pips {
+    gap: 3px;
+}
+
+.model-pips i {
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--text-muted);
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
+.model-pips i.on {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
 .model-selector-empty {
     padding: 16px;
     border: 1px dashed var(--border);
@@ -205,6 +291,11 @@
     .model-selector-row {
         grid-template-columns: 1fr;
         gap: 10px;
+    }
+
+    .model-selector-legend {
+        margin-left: 0;
+        flex-basis: 100%;
     }
 
     .model-selector-meta {

@@ -62,6 +62,7 @@ from canvas_chat.firebase_admin_init import (
     verify_id_token,
 )
 from canvas_chat.mcp_client import MCPManager, get_mcp_manager, set_mcp_manager
+from canvas_chat.model_ratings import apply_ratings
 
 # Import built-in file upload handler plugins (registers them)
 # Import built-in URL fetch handler plugins (registers them)
@@ -453,6 +454,15 @@ class ModelInfo(BaseModel):
     supports_reasoning: bool = False
     supports_xhigh_reasoning: bool = False
     supports_vision: bool = False
+    # Relative, at-a-glance ratings (see model_ratings.py); None = unrated.
+    cost_tier: int | None = None  # 0 free/local .. 4 flagship
+    intelligence: int | None = None  # 1..5
+    speed: int | None = None  # 1..5
+
+
+def _to_model_info(model: dict) -> ModelInfo:
+    """Build a ModelInfo, adding cost/intelligence/speed ratings."""
+    return ModelInfo(**apply_ratings(dict(model)))
 
 
 class ExaSearchRequest(BaseModel):
@@ -2098,11 +2108,11 @@ def inject_admin_credentials_committee(request: CommitteeRequest) -> CommitteeRe
 async def list_models() -> list[ModelInfo]:
     """List available models, including dynamically fetched Ollama models."""
     # Start with static registry models
-    models = [ModelInfo(**m) for m in MODEL_REGISTRY]
+    models = [_to_model_info(m) for m in MODEL_REGISTRY]
 
     # Fetch Ollama models dynamically
     ollama_models = await fetch_ollama_models()
-    models.extend([ModelInfo(**m) for m in ollama_models])
+    models.extend([_to_model_info(m) for m in ollama_models])
 
     return models
 
@@ -2176,7 +2186,7 @@ async def get_provider_models(request: ProviderModelsRequest) -> list[ModelInfo]
         ):
             models.insert(0, reg_model)
 
-    return [ModelInfo(**m) for m in models]
+    return [_to_model_info(m) for m in models]
 
 
 @app.post("/api/chat")

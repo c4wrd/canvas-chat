@@ -13,6 +13,9 @@ import { escapeHtmlText } from './utils.js';
  * @property {number} [context_window]
  * @property {boolean} [supports_reasoning]
  * @property {boolean} [supports_vision]
+ * @property {number|null} [cost_tier] 0 (free/local) to 4 (flagship)
+ * @property {number|null} [intelligence] 1-5
+ * @property {number|null} [speed] 1-5
  */
 
 /**
@@ -29,6 +32,78 @@ export function formatContextWindow(tokens) {
         return `${Math.round(tokens / 1000)}k`;
     }
     return String(tokens);
+}
+
+const COST_LABELS = ['Free / local', 'Budget', 'Standard', 'Premium', 'Flagship'];
+const MAX_COST_TIER = 4;
+const MAX_RATING = 5;
+
+/**
+ * Render the cost tier as "$$$$" with unearned signs dimmed. Free/local models
+ * get a text "Free" pill instead. Returns '' when the model is unrated.
+ * @param {number|null|undefined} tier - 0 (free) to 4 (flagship)
+ * @returns {string}
+ */
+export function renderCostBadge(tier) {
+    if (tier === null || tier === undefined) return '';
+    const clamped = Math.max(0, Math.min(MAX_COST_TIER, Math.round(tier)));
+    const description = `Cost: ${COST_LABELS[clamped]} (relative estimate)`;
+    const body =
+        clamped === 0
+            ? '<span class="model-stat-free">Free</span>'
+            : '$'.repeat(MAX_COST_TIER)
+                  .split('')
+                  .map((sign, i) => `<span class="${i < clamped ? 'on' : 'off'}">${sign}</span>`)
+                  .join('');
+    return `<span class="model-stat model-stat-cost" title="${description}" aria-label="${description}" role="img">
+        <span class="model-stat-label" aria-hidden="true">Cost</span>
+        <span class="model-stat-value" aria-hidden="true">${body}</span>
+    </span>`;
+}
+
+/**
+ * Render a 1-5 rating as filled/hollow pips (shape, not just colour, carries
+ * the value so it stays readable for colour-blind users).
+ * @param {string} label - Visible label, e.g. "Smarts"
+ * @param {string} description - Full name for tooltip / screen readers, e.g. "Intelligence"
+ * @param {string} kind - CSS modifier
+ * @param {number|null|undefined} value
+ * @returns {string}
+ */
+export function renderPipBadge(label, description, kind, value) {
+    if (value === null || value === undefined) return '';
+    const clamped = Math.max(1, Math.min(MAX_RATING, Math.round(value)));
+    const text = `${description}: ${clamped} of ${MAX_RATING} (relative estimate)`;
+    const pips = Array.from({ length: MAX_RATING }, (_, i) => `<i class="${i < clamped ? 'on' : 'off'}"></i>`).join('');
+    return `<span class="model-stat model-stat-${kind}" title="${text}" aria-label="${text}" role="img">
+        <span class="model-stat-label" aria-hidden="true">${label}</span>
+        <span class="model-stat-value model-pips" aria-hidden="true">${pips}</span>
+    </span>`;
+}
+
+/**
+ * Sort models by a rating. Unrated models always sink to the bottom; ties keep
+ * their original (registry) order since Array#sort is stable.
+ * @param {ModelInfo[]} models
+ * @param {string} sortKey - 'default' | 'intelligence' | 'cost' | 'speed'
+ * @returns {ModelInfo[]}
+ */
+export function sortModels(models, sortKey = 'default') {
+    const keys = {
+        intelligence: { field: 'intelligence', direction: -1 },
+        speed: { field: 'speed', direction: -1 },
+        cost: { field: 'cost_tier', direction: 1 },
+    };
+    const spec = keys[sortKey];
+    if (!spec) return models;
+    return [...models].sort((a, b) => {
+        const av = a[spec.field];
+        const bv = b[spec.field];
+        const aMissing = av === null || av === undefined;
+        const bMissing = bv === null || bv === undefined;
+        if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
+        return (av - bv) * spec.direction;
+    });
 }
 
 /**
@@ -91,8 +166,10 @@ export class ModelBrowser {
         this.modelList = document.getElementById('model-selector-list');
         this.emptyState = document.getElementById('model-selector-empty');
         this.closeButton = document.getElementById('model-selector-close');
+        this.sortSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('model-selector-sort'));
         this.selectedProvider = 'all';
 
+        this.sortSelect?.addEventListener('change', () => this.render());
         this.closeButton?.addEventListener('click', () => this.close());
         this.searchInput?.addEventListener('input', () => this.render());
         this.providerFilters?.addEventListener('click', (event) => {
@@ -187,7 +264,7 @@ export class ModelBrowser {
     renderModelList(models) {
         if (!this.modelList || !this.emptyState) return;
         const query = this.searchInput?.value || '';
-        const filtered = filterModels(models, query, this.selectedProvider);
+        const filtered = sortModels(filterModels(models, query, this.selectedProvider), this.sortSelect?.value);
         this.modelList.innerHTML = filtered.map((model) => this.renderModelRow(model)).join('');
 
         if (models.length === 0) {
@@ -217,6 +294,11 @@ export class ModelBrowser {
             <span class="model-selector-main">
                 <span class="model-selector-name">${escapeHtmlText(model.name || model.id)}</span>
                 <span class="model-selector-id">${escapeHtmlText(model.id)}</span>
+            </span>
+            <span class="model-selector-stats">
+                ${renderCostBadge(model.cost_tier)}
+                ${renderPipBadge('Smarts', 'Intelligence', 'intelligence', model.intelligence)}
+                ${renderPipBadge('Speed', 'Speed', 'speed', model.speed)}
             </span>
             <span class="model-selector-meta">
                 <span>${escapeHtmlText(model.provider || 'Unknown')}</span>
