@@ -12,8 +12,9 @@
         "format:check": "prettier --check src/canvas_chat/static/js/*.js src/canvas_chat/static/css/*.css"
     },
     "devDependencies": {
-        "eslint": "^8.57.0",
-        "eslint-plugin-jsdoc": "^48.11.0",
+        "eslint": "^10.16.0",
+        "eslint-plugin-jsdoc": "^65.7.1",
+        "globals": "^17.15.0",
         "jsdom": "^24.0.0",
         "prettier": "^3.2.5",
         "typescript": "^5.9.3"

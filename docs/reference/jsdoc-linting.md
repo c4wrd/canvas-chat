@@ -4,27 +4,32 @@ Canvas-Chat uses `eslint-plugin-jsdoc` to validate JSDoc comments and catch docu
 
 ## Configuration
 
-The ESLint configuration is in `.eslintrc.json`:
+The ESLint configuration is the flat config in `eslint.config.js`:
 
-```json
-{
-    "plugins": ["jsdoc"],
-    "rules": {
-        "jsdoc/require-jsdoc": [
-            "warn",
-            {
-                "require": {
-                    "FunctionDeclaration": true,
-                    "MethodDefinition": true,
-                    "ClassDeclaration": true
-                }
-            }
-        ],
-        "jsdoc/check-param-names": "error",
-        "jsdoc/require-param": "warn",
-        "jsdoc/require-returns": "warn"
-    }
-}
+```javascript
+import jsdoc from 'eslint-plugin-jsdoc';
+
+export default [
+    {
+        files: ['**/*.js'],
+        plugins: { jsdoc },
+        rules: {
+            'jsdoc/require-jsdoc': [
+                'warn',
+                {
+                    require: {
+                        FunctionDeclaration: true,
+                        MethodDefinition: true,
+                        ClassDeclaration: true,
+                    },
+                },
+            ],
+            'jsdoc/check-param-names': 'error',
+            'jsdoc/require-param': 'warn',
+            'jsdoc/require-returns': 'warn',
+        },
+    },
+];
 ```
 
 ## Rules
