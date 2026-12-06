@@ -636,19 +636,36 @@ class ModalManager {
      */
     async showSessionsModal() {
         const modal = document.getElementById('session-modal');
+        if (!modal) return;
         modal.style.display = 'flex';
+        await this.renderSessionList();
+    }
 
-        // Load sessions list
-        const sessions = await storage.listSessions();
+    /** @param {boolean} [showTrash] */
+    async renderSessionList(showTrash = false) {
+        const modal = document.getElementById('session-modal');
+        const trashButton = document.getElementById('session-trash-btn');
         const listEl = document.getElementById('session-list');
-        const hasRemoteSync = !!this.app.firestoreSync;
+        const app = /** @type {import('./app.js').App} */ (this.app);
+        if (!modal || !trashButton || !listEl) return;
+
+        if (trashButton.getAttribute('aria-pressed') !== String(showTrash)) {
+            listEl.replaceChildren();
+            trashButton.setAttribute('aria-pressed', String(showTrash));
+        }
+        const viewIsOpen = () =>
+            modal.style.display === 'flex' && trashButton.getAttribute('aria-pressed') === String(showTrash);
+        const sessions = await storage.listSessions(showTrash ? 'trash' : 'active');
+        if (!viewIsOpen()) return;
 
         if (sessions.length === 0) {
-            listEl.innerHTML = '<p style="color: var(--text-muted); text-align: center;">No saved sessions</p>';
+            listEl.innerHTML = `<p style="color: var(--text-muted); text-align: center;">
+                ${showTrash ? 'Trash is empty' : 'No saved sessions'}
+            </p>`;
             return;
         }
 
-        // Build sync status bar if signed in
+        const hasRemoteSync = !!app.firestoreSync;
         const syncBarHtml = hasRemoteSync
             ? `<div class="sync-status-bar connected">
                 <span class="sync-dot"></span>
@@ -657,49 +674,63 @@ class ModalManager {
             : '';
 
         listEl.innerHTML = syncBarHtml + sessions
-            .map(
-                (session) => `
-            <div class="session-item" data-session-id="${session.id}">
+            .map((session) => {
+                const nodeCount = app.graph && session.id === app.session?.id
+                    ? app.graph.getAllNodes().length
+                    : session.nodes?.length ?? 0;
+                return `
+            <div class="session-item${showTrash ? ' session-item-trashed' : ''}">
                 <div>
                     <div class="session-item-name">
-                        ${session.name || 'Untitled Session'}
+                        ${escapeHtmlText(session.name || 'Untitled Session')}
                         ${hasRemoteSync ? '<span class="session-item-sync synced"><span class="cloud-icon">&#9729;</span></span>' : ''}
                     </div>
-                    <div class="session-item-date">${new Date(session.updated_at).toLocaleDateString()}</div>
+                    <div class="session-item-date">
+                        ${nodeCount} ${nodeCount === 1 ? 'node' : 'nodes'} ·
+                        ${showTrash ? 'Moved to Trash ' : ''}${new Date(session.deleted_at ?? session.updated_at).toLocaleDateString()}
+                    </div>
                 </div>
-                <button class="session-item-delete" data-delete-id="${session.id}" title="Delete">🗑️</button>
+                ${showTrash
+                    ? '<button type="button" class="secondary-btn">Restore</button>'
+                    : '<button type="button" class="session-item-delete" title="Move to Trash">🗑️</button>'}
             </div>
-        `
-            )
+        `;
+            })
             .join('');
 
-        // Add click handlers for session items
-        listEl.querySelectorAll('.session-item').forEach((item) => {
-            item.addEventListener('click', async (e) => {
-                if (e.target.closest('.session-item-delete')) return;
-                const sessionId = item.dataset.sessionId;
-                const session = await storage.getSession(sessionId);
-                if (session) {
-                    await this.app.loadSessionData(session);
-                    this.hideSessionsModal();
+        listEl.querySelectorAll('.session-item').forEach((item, index) => {
+            const { id, name } = sessions[index];
+            const button = item.querySelector('button');
+            if (!button) return;
+            button.setAttribute('aria-label', showTrash
+                ? `Restore ${name || 'Untitled Session'}`
+                : `Move ${name || 'Untitled Session'} to Trash`);
+            if (!showTrash) {
+                item.addEventListener('click', async () => {
+                    const session = await storage.getSession(id);
+                    if (session && viewIsOpen()) {
+                        await app.loadSessionData(session);
+                        this.hideSessionsModal();
+                    }
+                });
+            }
+            button.addEventListener('click', async (event) => {
+                event.stopPropagation();
+                button.disabled = true;
+                try {
+                    if (!showTrash && app.session?.id === id) await app.saveSessionNow();
+                    const exists = await storage.setSessionTrashed(id, !showTrash);
+                    if (exists) {
+                        if (!showTrash && app.session?.id === id) await app.createNewSession();
+                        app.showToast(showTrash ? 'Session restored' : 'Session moved to Trash');
+                    }
+                    if (viewIsOpen()) await this.renderSessionList(showTrash);
+                } catch (error) {
+                    console.error('Could not update session Trash state:', error);
+                    app.showToast(showTrash ? 'Could not restore session' : 'Could not move session to Trash');
+                } finally {
+                    button.disabled = false;
                 }
-            });
-        });
-
-        // Add delete handlers
-        listEl.querySelectorAll('.session-item-delete').forEach((btn) => {
-            btn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                const sessionId = btn.dataset.deleteId;
-                // No confirmation - user can create new sessions easily
-                const { sideChat } = /** @type {{sideChat?: import('./side-chat.js').SideChat}} */ (this.app);
-                sideChat?.discardSession(sessionId);
-                await storage.deleteSession(sessionId);
-                // If deleting current session, create new one
-                if (this.app.session.id === sessionId) {
-                    await this.app.createNewSession();
-                }
-                this.showSessionsModal(); // Refresh list
             });
         });
     }

@@ -686,7 +686,10 @@
                     <button class="modal-close" id="session-close">&times;</button>
                 </div>
                 <div class="modal-body">
-                    <button id="new-session-btn" class="primary-btn">+ New Session</button>
+                    <div class="session-toolbar">
+                        <button id="new-session-btn" class="primary-btn">+ New Session</button>
+                        <button id="session-trash-btn" class="secondary-btn" type="button" aria-pressed="false" aria-controls="session-list">Trash</button>
+                    </div>
                     <div id="session-list" class="session-list">
                         <!-- Sessions will be populated here -->
                     </div>

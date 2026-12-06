@@ -81,6 +81,7 @@ class FirestoreSync {
             created_at: session.created_at || Date.now(),
             updated_at: session.updated_at || Date.now(),
             node_count: session.nodes ? session.nodes.length : 0,
+            ...(session.deleted_at !== undefined && { deleted_at: session.deleted_at }),
         };
 
         if (session.tags) {
@@ -179,47 +180,6 @@ class FirestoreSync {
             .get();
 
         return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-    }
-
-    /**
-     * Delete a session and its subcollections.
-     * @param {string} sessionId
-     * @returns {Promise<void>}
-     */
-    async deleteSession(sessionId) {
-        const sessionRef = this.db
-            .collection('users')
-            .doc(this.uid)
-            .collection('sessions')
-            .doc(sessionId);
-
-        // Delete subcollection documents first
-        await this._deleteCollection(sessionRef.collection('nodes'));
-        await this._deleteCollection(sessionRef.collection('edges'));
-
-        // Delete session document
-        await sessionRef.delete();
-
-        console.log(`[FirestoreSync] Session deleted: ${sessionId}`);
-    }
-
-    /**
-     * Delete all documents in a collection (Firestore has no native collection delete).
-     * @param collectionRef
-     * @private
-     */
-    async _deleteCollection(collectionRef) {
-        const snapshot = await collectionRef.get();
-        if (snapshot.empty) return;
-
-        for (let i = 0; i < snapshot.docs.length; i += BATCH_CHUNK_SIZE) {
-            const chunk = snapshot.docs.slice(i, i + BATCH_CHUNK_SIZE);
-            const batch = this.db.batch();
-            for (const doc of chunk) {
-                batch.delete(doc.ref);
-            }
-            await batch.commit();
-        }
     }
 
     /**

@@ -455,6 +455,7 @@ git commit -m "message"
 ### Canvas workspace and composer
 
 - The workspace header exposes canvas creation, sessions, and node search. The Workspace disclosure contains secondary commands.
+- The Sessions picker moves deleted canvases to Trash by setting the optional `deleted_at` field on the existing session record. Restore clears the field and keeps the same ID, graph, and side chat. Autosaves preserve the field. Cloud snapshots and full backups include Trash, while the normal picker and last-session lookup show active canvases.
 - The composer owns request controls and derives its destination and explicit context list from the canvas selection. Inherited context still comes from graph traversal. Use the canvas selection methods for node actions so mouse, keyboard, and touch update the same state.
 - The composer observes header and input height to keep the canvas viewport clear. Viewport controls reuse the canvas view box and fit-to-content behavior.
 - Canvas Agent snapshots the selected node text and composer-selected branch parent at send time. The agent runtime classifies edit intent from the prompt, then stages a typed branch batch when creation was requested. The browser applies it to the original canvas only after `done`, as one CRDT transaction and one undo entry. `/decompose` continues to preview a list split before creation.

@@ -17,6 +17,7 @@
  * @property {number} created_at - Creation timestamp (Unix ms)
  * @property {number} updated_at - Last update timestamp (Unix ms)
  * @property {number} [imported_at] - Import timestamp (if imported)
+ * @property {number|null} [deleted_at] - Trash timestamp, or null when restored
  */
 
 /**
@@ -164,49 +165,53 @@ class Storage {
      */
     async saveSession(session) {
         const db = await this.ensureDB();
-        const result = await new Promise((resolve, reject) => {
+        await new Promise((resolve, reject) => {
             const tx = db.transaction(SESSIONS_STORE, 'readwrite');
             const store = tx.objectStore(SESSIONS_STORE);
-
-            session.updated_at = Date.now();
-            const request = store.put(session);
-
-            request.onsuccess = () => resolve(session);
-            request.onerror = () => reject(request.error);
+            const request = store.get(session.id);
+            request.onsuccess = () => {
+                // Autosaves must preserve the Trash state set by the session picker.
+                if (request.result?.deleted_at !== undefined) {
+                    session.deleted_at = request.result.deleted_at;
+                }
+                session.updated_at = Date.now();
+                store.put(session);
+            };
+            tx.oncomplete = () => resolve(undefined);
+            tx.onabort = () => reject(tx.error);
         });
 
-        // Fire-and-forget remote sync
-        if (this._remoteSync) {
-            this._remoteSync.saveSession(session).catch((err) => {
-                console.warn('[Storage] Remote sync error:', err);
-            });
-        }
-
-        return result;
+        this.syncSession(session);
+        return session;
     }
 
     /**
-     * Get a session by ID
+     * Get a session by ID, hiding sessions in Trash by default.
      * @param {string} id
+     * @param {boolean} [includeTrashed]
      * @returns {Promise<Session|null>}
      */
-    async getSession(id) {
+    async getSession(id, includeTrashed = false) {
         const db = await this.ensureDB();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(SESSIONS_STORE, 'readonly');
             const store = tx.objectStore(SESSIONS_STORE);
             const request = store.get(id);
 
-            request.onsuccess = () => resolve(request.result || null);
+            request.onsuccess = () => {
+                const session = request.result;
+                resolve(session && (includeTrashed || !session.deleted_at) ? session : null);
+            };
             request.onerror = () => reject(request.error);
         });
     }
 
     /**
-     * List all sessions, sorted by updated_at descending
+     * List sessions in the requested view, sorted by updated_at descending.
+     * @param {'active'|'trash'|'all'} [view]
      * @returns {Promise<Session[]>}
      */
-    async listSessions() {
+    async listSessions(view = 'active') {
         const db = await this.ensureDB();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(SESSIONS_STORE, 'readonly');
@@ -218,7 +223,9 @@ class Storage {
             request.onsuccess = (event) => {
                 const cursor = event.target.result;
                 if (cursor) {
-                    sessions.push(cursor.value);
+                    if (view === 'all' || Boolean(cursor.value.deleted_at) === (view === 'trash')) {
+                        sessions.push(cursor.value);
+                    }
                     cursor.continue();
                 } else {
                     resolve(sessions);
@@ -229,25 +236,36 @@ class Storage {
     }
 
     /**
-     * Delete a session by ID
-     * @param id
+     * Move a session to or from Trash while retaining its graph and side chat.
+     * @param {string} id
+     * @param {boolean} trashed
+     * @returns {Promise<boolean>} Whether the session exists
      */
-    async deleteSession(id) {
+    async setSessionTrashed(id, trashed) {
         const db = await this.ensureDB();
-        await new Promise((resolve, reject) => {
-            const tx = db.transaction([SESSIONS_STORE, SIDE_CHATS_STORE], 'readwrite');
-            tx.objectStore(SESSIONS_STORE).delete(id);
-            tx.objectStore(SIDE_CHATS_STORE).delete(id);
-            tx.oncomplete = () => resolve(undefined);
+        const changedSession = await new Promise((resolve, reject) => {
+            const tx = db.transaction(SESSIONS_STORE, 'readwrite');
+            const store = tx.objectStore(SESSIONS_STORE);
+            const request = store.get(id);
+            request.onsuccess = () => {
+                const session = request.result;
+                if (!session || Boolean(session.deleted_at) === trashed) return;
+                session.updated_at = Date.now();
+                session.deleted_at = trashed ? session.updated_at : null;
+                store.put(session);
+            };
+            tx.oncomplete = () => resolve(request.result);
             tx.onabort = () => reject(tx.error);
         });
+        if (changedSession) this.syncSession(changedSession);
+        return Boolean(changedSession);
+    }
 
-        // Fire-and-forget remote delete
-        if (this._remoteSync) {
-            this._remoteSync.deleteSession(id).catch((err) => {
-                console.warn('[Storage] Remote delete error:', err);
-            });
-        }
+    /** @param {Session} session */
+    syncSession(session) {
+        this._remoteSync?.saveSession(session).catch((err) => {
+            console.warn('[Storage] Remote sync error:', err);
+        });
     }
 
     /**
@@ -399,7 +417,7 @@ class Storage {
      * @returns {Promise<void>}
      */
     async exportAllSessions() {
-        const sessions = await this.listSessions();
+        const sessions = await this.listSessions('all');
 
         if (sessions.length === 0) {
             alert('No sessions to export');

@@ -350,18 +350,6 @@ export class SideChat {
         this.history.scrollTop = this.history.scrollHeight;
     }
 
-    /** @param {string} id */
-    discardSession(id) {
-        if (this.sessionId !== id) return;
-        this.sessionLoad = null;
-        this.request?.abort();
-        this.request = null;
-        this.sessionId = null;
-        this.turns = [];
-        this.renderHistory();
-        this.refreshControls();
-    }
-
     /**
      *
      */

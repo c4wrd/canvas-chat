@@ -431,7 +431,7 @@ class App {
         const migrationKey = `canvas-chat-migrated-${authManager.user?.uid}`;
         if (localStorage.getItem(migrationKey)) return; // Already migrated
 
-        const sessions = await storage.listSessions();
+        const sessions = await storage.listSessions('all');
         if (sessions.length === 0) {
             localStorage.setItem(migrationKey, 'true');
             return;
@@ -458,7 +458,7 @@ class App {
 
         try {
             const remoteSessions = await this.firestoreSync.listSessions();
-            const localSessions = await storage.listSessions();
+            const localSessions = await storage.listSessions('all');
             const localIds = new Set(localSessions.map((s) => s.id));
 
             for (const remote of remoteSessions) {
@@ -1132,7 +1132,11 @@ class App {
         console.log('[App] Joining shared session:', sessionId, 'auto-multiplayer:', autoMultiplayer);
 
         // Check if we already have this session locally
-        const existingSession = await storage.getSession(sessionId);
+        const existingSession = await storage.getSession(sessionId, true);
+        if (existingSession?.deleted_at) {
+            this.showToast('Restore this session from Trash before opening it.');
+            return;
+        }
 
         if (existingSession) {
             // We have it - load and optionally enable multiplayer
@@ -1556,6 +1560,10 @@ class App {
         });
         document.getElementById('session-close').addEventListener('click', () => {
             this.modalManager.hideSessionsModal();
+        });
+        const trashButton = document.getElementById('session-trash-btn');
+        trashButton?.addEventListener('click', () => {
+            void this.modalManager.renderSessionList(trashButton.getAttribute('aria-pressed') !== 'true');
         });
         document.getElementById('new-session-btn').addEventListener('click', async () => {
             this.modalManager.hideSessionsModal();
@@ -4906,26 +4914,29 @@ print("Hello from Pyodide!")
             clearTimeout(this.saveTimeout);
         }
 
-        this.saveTimeout = setTimeout(async () => {
-            // y-indexeddb handles graph persistence automatically
-            // But we ALSO save the full graph data as a backup for migration safety
-            // This ensures we don't lose data if CRDT persistence fails
-            const graphData = this.graph.toJSON();
-            const sessionData = {
-                id: this.session.id,
-                name: this.session.name,
-                created_at: this.session.created_at,
-                updated_at: Date.now(),
-                useCRDT: true,
-                viewport: this.session.viewport,
-                // Keep graph data as backup - this ensures migration can be retried
-                // if CRDT persistence fails or IndexedDB is cleared
-                nodes: graphData.nodes,
-                edges: graphData.edges,
-                tags: graphData.tags,
-            };
-            await storage.saveSession(sessionData);
-        }, 500);
+        this.saveTimeout = setTimeout(() => this.saveSessionNow(), 500);
+    }
+
+    /**
+     * Save the current graph snapshot alongside its automatic CRDT persistence.
+     */
+    async saveSessionNow() {
+        if (this.saveTimeout) clearTimeout(this.saveTimeout);
+        this.saveTimeout = null;
+        if (!this.graph || !this.session) return;
+        const graphData = this.graph.toJSON();
+        const sessionData = {
+            id: this.session.id,
+            name: this.session.name,
+            created_at: this.session.created_at,
+            updated_at: Date.now(),
+            useCRDT: true,
+            viewport: this.session.viewport,
+            nodes: graphData.nodes,
+            edges: graphData.edges,
+            tags: graphData.tags,
+        };
+        await storage.saveSession(sessionData);
     }
 
     /**
