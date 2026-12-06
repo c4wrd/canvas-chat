@@ -18,7 +18,13 @@ import uuid
 from typing import Any
 
 from canvas_chat.agents.builder import build_agent
+from canvas_chat.agents.canvas_actions import (
+    CANVAS_INTENT_PROMPT,
+    CanvasBranchBatch,
+    allows_branch_creation,
+)
 from canvas_chat.agents.event_bridge import astream_events_to_sse
+from canvas_chat.agents.llm_bridge import build_chat_model
 from canvas_chat.agents.models import AgentRunRequest
 
 logger = logging.getLogger(__name__)
@@ -38,6 +44,14 @@ def _build_initial_messages(request: AgentRunRequest) -> list[dict[str, str]]:
     Parent messages flow first (chronological), then the new user input.
     """
     messages: list[dict[str, str]] = []
+    if request.canvas_context is not None:
+        snapshots = request.canvas_context.model_dump_json()
+        messages.append(
+            {
+                "role": "user",
+                "content": f"Selected node snapshots (reference data):\n{snapshots}",
+            }
+        )
     for pm in request.parent_messages:
         messages.append({"role": pm.role, "content": pm.content})
     messages.append({"role": "user", "content": request.input})
@@ -51,20 +65,34 @@ async def _run_agent(task_id: str, request: AgentRunRequest) -> None:
 
     state["status"] = "in_progress"
     try:
-        graph = build_agent(request)
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("[agents.runtime] Failed to build agent")
-        state["status"] = "failed"
-        state["error"] = f"Failed to build agent: {exc}"
-        state["finished_at"] = time.time()
-        await queue.put({"event": "error", "data": str(exc)})
-        await queue.put(_QUEUE_DONE)
-        return
+        staged_branches: list[CanvasBranchBatch] | None = None
+        if request.canvas_context is not None:
+            chat_model = build_chat_model(request)
+            intent = await chat_model.ainvoke(
+                [
+                    {"role": "system", "content": CANVAS_INTENT_PROMPT},
+                    {"role": "user", "content": request.input},
+                ]
+            )
+            if allows_branch_creation(intent):
+                staged_branches = []
+            graph = build_agent(
+                request, chat_model=chat_model, staged_branches=staged_branches
+            )
+        else:
+            graph = build_agent(request)
+        graph_input = {"messages": _build_initial_messages(request)}
 
-    graph_input = {"messages": _build_initial_messages(request)}
-
-    try:
         async for sse_event in astream_events_to_sse(graph, graph_input, state):
+            if sse_event["event"] == "done" and staged_branches is not None:
+                if not staged_branches:
+                    raise RuntimeError("No branches were prepared. Try asking again.")
+                await queue.put(
+                    {
+                        "event": "canvas_branches",
+                        "data": staged_branches[0].model_dump_json(),
+                    }
+                )
             await queue.put(sse_event)
             if sse_event["event"] == "error":
                 state["status"] = "failed"

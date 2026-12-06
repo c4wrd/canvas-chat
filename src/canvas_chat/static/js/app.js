@@ -1071,6 +1071,7 @@ class App {
      * @param session
      */
     async loadSessionData(session) {
+        this.stopCanvasAgentRuns();
         this.session = session;
 
         // Create CRDTGraph with automatic persistence
@@ -1081,6 +1082,7 @@ class App {
 
         // Render graph
         this.canvas.renderGraph(this.graph);
+        this.updateSelectedIndicator([]);
 
         // Update navigation button states and collapse visibility after rendering
         // Use triple requestAnimationFrame to ensure edges are rendered first
@@ -1134,6 +1136,7 @@ class App {
         } else {
             // Create a new empty session with the shared ID
             // Content will sync via WebRTC from the host
+            this.stopCanvasAgentRuns();
             this.session = {
                 id: sessionId,
                 name: 'Shared Session',
@@ -1152,6 +1155,7 @@ class App {
 
             // Render empty graph (will populate via sync)
             this.canvas.renderGraph(this.graph);
+            this.updateSelectedIndicator([]);
 
             // Update UI
             this.sessionName.textContent = this.session.name;
@@ -1168,6 +1172,7 @@ class App {
      *
      */
     async createNewSession() {
+        this.stopCanvasAgentRuns();
         const sessionId = crypto.randomUUID();
         this.session = {
             id: sessionId,
@@ -1187,6 +1192,7 @@ class App {
         await this.graph.enablePersistence();
 
         this.canvas.clear();
+        this.updateSelectedIndicator([]);
 
         this.sessionName.textContent = this.session.name;
         storage.setLastSessionId(this.session.id);
@@ -1951,6 +1957,7 @@ class App {
         const picker = document.querySelector('#agent-picker');
         const label = document.querySelector('#composer-agent');
         const setup = document.querySelector('#composer-setup');
+        const canvasAgent = document.querySelector('#canvas-agent-toggle');
 
         if (!(input instanceof HTMLTextAreaElement && model instanceof HTMLButtonElement &&
             picker instanceof HTMLSelectElement && label instanceof HTMLElement && setup instanceof HTMLElement)) return;
@@ -1964,6 +1971,14 @@ class App {
         };
         input.addEventListener('input', refreshComposer);
         refreshComposer();
+
+        canvasAgent?.addEventListener('click', () => {
+            const active = !this.isCanvasAgentActive();
+            canvasAgent.setAttribute('aria-pressed', String(active));
+            input.placeholder = active ? 'Ask about the selection or request branches…' : 'Write a message…';
+            this.updateSelectedIndicator(this.canvas?.getSelectedNodeIds() ?? []);
+            input.focus();
+        });
 
         document.getElementById('composer-commands')?.addEventListener('click', () => {
             input.focus();
@@ -1997,6 +2012,23 @@ class App {
     }
 
     /**
+     * @returns {boolean} Whether the composer is in Canvas Agent mode.
+     */
+    isCanvasAgentActive() {
+        return document.getElementById('canvas-agent-toggle')?.getAttribute('aria-pressed') === 'true';
+    }
+
+    /**
+     * Stop active Canvas Agent runs before replacing the current graph.
+     */
+    stopCanvasAgentRuns() {
+        const agents = /** @type {import('./plugins/agents.js').AgentsFeature | undefined} */ (
+            this.featureRegistry?.getFeature('agents')
+        );
+        agents?.stopCanvasRuns();
+    }
+
+    /**
      *
      */
     async handleSend() {
@@ -2004,6 +2036,27 @@ class App {
         if (!(input instanceof HTMLTextAreaElement)) return;
         const content = input.value.trim();
         if (!content) return;
+
+        if (this.isCanvasAgentActive() && !content.startsWith('/')) {
+            const agents = /** @type {import('./plugins/agents.js').AgentsFeature | undefined} */ (
+                this.featureRegistry?.getFeature('agents')
+            );
+            const model = this.getCurrentModel();
+            if (!model) {
+                this.modalManager.showSettingsModal();
+                return;
+            }
+            if (!agents || !this.canvas?.getSelectedNodeIds().length) {
+                this.showToast('Select at least one node for Canvas Agent.', 'info');
+                return;
+            }
+            const parent = document.getElementById('canvas-agent-parent');
+            input.value = '';
+            input.style.height = 'auto';
+            input.dispatchEvent(new Event('input'));
+            await agents.runCanvasAgent(content, model, parent instanceof HTMLSelectElement ? parent.value : '');
+            return;
+        }
 
         // Try slash commands first, with context from selected nodes OR text selection
         const selectedIds = this.canvas.getSelectedNodeIds();
@@ -4673,6 +4726,9 @@ print("Hello from Pyodide!")
     updateSelectedIndicator(selectedIds) {
         const list = document.getElementById('composer-context-list');
         const destination = document.getElementById('composer-destination');
+        const canvasAgent = document.getElementById('canvas-agent-toggle');
+        const parentControl = document.getElementById('canvas-agent-parent-control');
+        const parent = document.getElementById('canvas-agent-parent');
         const disclosure = /** @type {HTMLDetailsElement} */ (this.selectedIndicator);
         if (!list || !destination || !disclosure || !this.selectedCount) return;
         const hadFocus = list.contains(document.activeElement);
@@ -4698,6 +4754,23 @@ print("Hello from Pyodide!")
         disclosure.open = count > 0 && (disclosure.open || (count === 1 && window.innerWidth >= 640));
         this.selectedCount.textContent = String(count);
         destination.textContent = count > 1 ? `Combining ${count} nodes` : count ? `Replying to ${labels[0]}` : 'New conversation';
+        const canvasAgentActive = this.isCanvasAgentActive();
+        if (canvasAgent) canvasAgent.hidden = !count && !canvasAgentActive;
+        if (parentControl && parent instanceof HTMLSelectElement) {
+            parentControl.hidden = !canvasAgentActive || !count;
+            const previousParent = parent.value;
+            parent.replaceChildren(...selectedIds.map((id, index) => {
+                const option = document.createElement('option');
+                option.textContent = labels[index];
+                option.value = id;
+                return option;
+            }));
+            if (selectedIds.includes(previousParent)) parent.value = previousParent;
+        }
+        if (canvasAgentActive) {
+            destination.textContent = count ? 'Using selected nodes' : 'Select nodes for Canvas Agent';
+            disclosure.open = count > 0;
+        }
         if (hadFocus) {
             if (count) disclosure.querySelector('summary')?.focus();
             else this.chatInput?.focus();
@@ -5632,6 +5705,10 @@ print("Hello from Pyodide!")
      */
     executeUndo(action) {
         switch (action.type) {
+            case 'CANVAS_BRANCHES':
+                action.undo();
+                break;
+
             case 'DELETE_NODES':
                 // Restore deleted nodes and edges
                 for (const node of action.nodes) {
@@ -5729,6 +5806,10 @@ print("Hello from Pyodide!")
      */
     executeRedo(action) {
         switch (action.type) {
+            case 'CANVAS_BRANCHES':
+                action.redo();
+                break;
+
             case 'DELETE_NODES':
                 // Re-delete the nodes
                 for (const node of action.nodes) {

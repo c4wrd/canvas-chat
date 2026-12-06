@@ -43,9 +43,10 @@ function normalizeText(text) {
  *
  * @param {Response} response - Fetch response with SSE body
  * @param {Object} handlers - Event handlers { onEvent(eventType, data), onDone(), onError(err) }
+ * @param {{ requireDone?: boolean }} [options]
  * @returns {Promise<void>}
  */
-async function readSSEStream(response, handlers) {
+async function readSSEStream(response, handlers, { requireDone = false } = {}) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -81,7 +82,7 @@ async function readSSEStream(response, handlers) {
             }
         }
 
-        // Stream ended without explicit 'done' event
+        if (requireDone) throw new Error('The agent connection closed before the run finished.');
         if (handlers.onDone) handlers.onDone();
     } catch (err) {
         if (handlers.onError) handlers.onError(err);

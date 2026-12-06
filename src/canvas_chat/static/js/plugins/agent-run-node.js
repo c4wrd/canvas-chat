@@ -69,6 +69,26 @@ class AgentRunNode extends BaseNode {
     }
 
     /**
+     * @returns {ReturnType<BaseNode['getEventBindings']>} Branch navigation and undo handlers.
+     */
+    getEventBindings() {
+        return [
+            {
+                selector: '.agent-run-branch-link',
+                multiple: true,
+                handler: (/** @type {string} */ _nodeId, /** @type {Event} */ event, /** @type {import('../canvas.js').Canvas} */ canvas) => {
+                    const button = event.currentTarget;
+                    if (button instanceof HTMLButtonElement) {
+                        const branch = this.node.canvasBranches?.[Number(button.dataset.branchIndex)];
+                        if (branch) canvas.panToNode(branch.id);
+                    }
+                },
+            },
+            { selector: '.agent-run-undo-branches', handler: 'canvasAgentUndoBranches' },
+        ];
+    }
+
+    /**
      *
      * @param canvas
      */
@@ -88,6 +108,10 @@ class AgentRunNode extends BaseNode {
                 <span>${canvas.escapeHtml(label)}</span>
             </div>
         `;
+
+        if (this.node.canvasRun && this.node.input) {
+            html += `<div class="agent-run-request">${canvas.escapeHtml(this.node.input)}</div>`;
+        }
 
         // Todos panel
         if (todos.length > 0 || running) {
@@ -141,6 +165,20 @@ class AgentRunNode extends BaseNode {
         }
         html += '</div>';
 
+        const branches = this.node.canvasBranches;
+        if (Array.isArray(branches) && branches.length > 0) {
+            const countLabel = `${branches.length} ${branches.length === 1 ? 'branch' : 'branches'} created`;
+            html += `<div class="agent-run-branches">
+                <strong>${countLabel}</strong>
+                <button class="agent-run-undo-branches" type="button">Undo</button>
+                <ul>${branches.map(({ title }, index) => `
+                    <li><button class="agent-run-branch-link" type="button" data-branch-index="${index}">${canvas.escapeHtml(title)}</button></li>
+                `).join('')}</ul>
+            </div>`;
+        } else if (Array.isArray(branches)) {
+            html += '<div class="agent-run-branches">Branches undone</div>';
+        }
+
         // Error state
         if (status === 'failed' && this.node.error) {
             html += `
@@ -174,6 +212,36 @@ NodeRegistry.register({
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+
+.agent-run-request {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.agent-run-branches {
+    padding: 8px 12px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-sm, 4px);
+}
+
+.agent-run-branches ul {
+    margin: 6px 0 0;
+    padding-inline-start: 20px;
+}
+
+.agent-run-branches button {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    text-align: start;
+    cursor: pointer;
+}
+
+.agent-run-undo-branches {
+    margin-inline-start: 8px;
 }
 
 .agent-run-status {

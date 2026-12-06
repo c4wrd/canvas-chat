@@ -252,6 +252,10 @@
                         <ul id="composer-context-list"></ul>
                         <button type="button" id="clear-selection-btn">Clear selection</button>
                     </details>
+                    <label id="canvas-agent-parent-control" hidden>
+                        Branch from
+                        <select id="canvas-agent-parent"></select>
+                    </label>
                     <div class="context-budget" id="context-budget">
                         <span class="budget-label">Context</span>
                         <div class="budget-bar">
@@ -270,6 +274,7 @@
                         </svg>
                     </button>
                     <button type="button" id="composer-commands">Commands</button>
+                    <button type="button" id="canvas-agent-toggle" aria-pressed="false" hidden>Canvas Agent</button>
                     <details class="composer-options">
                         <summary>Options</summary>
                         <div class="composer-options-panel">

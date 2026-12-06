@@ -662,6 +662,8 @@
 
 .composer-context button,
 #composer-commands,
+#canvas-agent-toggle,
+#canvas-agent-parent,
 .composer-options summary,
 .composer-context summary {
     border: 0;
@@ -672,6 +674,21 @@
     color: var(--text-primary);
     background: var(--bg-secondary);
     cursor: pointer;
+}
+
+#canvas-agent-toggle[aria-pressed='true'] {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    font-weight: 600;
+}
+
+#canvas-agent-parent-control {
+    font-size: 13px;
+}
+
+#canvas-agent-parent {
+    max-width: min(220px, 45vw);
+    margin-inline-start: 4px;
 }
 
 .composer-options-panel {

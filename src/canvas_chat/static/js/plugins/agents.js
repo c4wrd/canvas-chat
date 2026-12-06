@@ -16,10 +16,16 @@
  */
 
 import { authManager } from '../auth.js';
-import { NodeType, EdgeType, createNode, createEdge } from '../graph-types.js';
+import { NodeType, EdgeType, createNode, createEdge, getDefaultNodeSize } from '../graph-types.js';
+import { wouldOverlapNodes } from '../layout.js';
 import { readSSEStream } from '../sse.js';
 import { apiUrl } from '../utils.js';
 import { FeaturePlugin } from '../feature-plugin.js';
+
+/** @typedef {{ id: string, title: string, content: string }} CanvasNodeSnapshot */
+/** @typedef {{ nodes: CanvasNodeSnapshot[], branch_parent_id: string }} CanvasContext */
+/** @typedef {{ title: string, body: string }} CanvasBranch */
+/** @typedef {{ id: string, slug: string, name: string, icon?: string, model: string, system_prompt: string, temperature?: number | null, description?: string }} RunConfig */
 
 /**
  *
@@ -27,16 +33,18 @@ import { FeaturePlugin } from '../feature-plugin.js';
 class AgentsFeature extends FeaturePlugin {
     /**
      *
-     * @param context
+     * @param {import('../feature-plugin.js').AppContext} context
      */
     constructor(context) {
         super(context);
-        /** @type {Array<Object>} */
+        /** @type {RunConfig[]} */
         this._configs = [];
         /** @type {Array<{id: string, name: string, description: string, enabled: boolean}>} */
         this._availableTools = [];
         /** @type {Set<string>} - slugs currently registered with the feature registry */
         this._registeredSlugs = new Set();
+        /** @type {Map<string, () => void>} */
+        this._canvasRuns = new Map();
     }
 
     /**
@@ -86,9 +94,9 @@ class AgentsFeature extends FeaturePlugin {
      * Dispatch entry point for /agent and every per-agent slug. The
      * feature-registry routes here for both because we register the
      * slug-specific commands at load time with the same handler name.
-     * @param command
-     * @param args
-     * @param context
+     * @param {string} command
+     * @param {string} args
+     * @param {{ text?: string } | null} context
      */
     async handleAgentCommand(command, args, context) {
         const slug = command.replace(/^\//, '').toLowerCase();
@@ -107,47 +115,182 @@ class AgentsFeature extends FeaturePlugin {
     // --- Agent run dispatch ----------------------------------------------
 
     /**
-     *
-     * @param config
-     * @param input
-     * @param contextObj
+     * @param {string} input - The composer prompt.
+     * @param {string} model - The current composer model ID.
+     * @param {string} parentId - The selected parent for any new branches.
      */
-    async _startAgentRun(config, input, contextObj) {
+    async runCanvasAgent(input, model, parentId) {
+        const graph = this.graph;
+        if (!graph) return;
+        const selectedIds = /** @type {string[]} */ (this.canvas.getSelectedNodeIds());
+        const nodes = selectedIds.flatMap((id) => {
+            const node = /** @type {import('../graph-types.js').Node | undefined} */ (graph.getNode(id));
+            if (!node) return [];
+            const content = typeof node.content === 'string' ? node.content : '';
+            return [{ id, title: node.title || node.summary || content.trim().slice(0, 60) || 'Untitled node', content }];
+        });
+        if (!nodes.length) {
+            this.showToast?.('Select at least one node for Canvas Agent.', 'info');
+            return;
+        }
+        await this._startAgentRun({
+            id: 'canvas-agent', slug: 'canvas-agent', name: 'Canvas Agent', model,
+            system_prompt: '', temperature: this.storage.getTemperature(),
+        }, input, null, {
+            nodes,
+            branch_parent_id: nodes.some(({ id }) => id === parentId) ? parentId : nodes[0].id,
+        });
+    }
+
+    /**
+     * Stop active Canvas Agent runs before leaving their canvas.
+     */
+    stopCanvasRuns() {
+        for (const stop of this._canvasRuns.values()) stop();
+    }
+
+    /**
+     * @returns {Record<string, Function>} Canvas events handled by the agent feature.
+     */
+    getCanvasEventHandlers() {
+        return {
+            canvasAgentUndoBranches: (/** @type {string} */ runId) => {
+                const action = this.undoManager.undoStack.at(-1);
+                if (action?.type === 'CANVAS_BRANCHES' && action.runId === runId) {
+                    const app = /** @type {import('../app.js').App | null} */ (this._app);
+                    app?.undo();
+                } else {
+                    this.showToast?.('Use the canvas Undo button to step back through newer changes.', 'info');
+                }
+            },
+        };
+    }
+
+    /** @param {string} data @returns {CanvasBranch[]} */
+    _parseCanvasBranches(data) {
+        const { branches } = JSON.parse(data) ?? {};
+        if (!Array.isArray(branches) || branches.length < 1 || branches.length > 24 || branches.some((branch) => (
+            typeof branch?.title !== 'string' || !branch.title.trim() || [...branch.title].length > 160 ||
+            typeof branch?.body !== 'string' || !branch.body.trim() || [...branch.body].length > 20000
+        ))) {
+            throw new Error('The agent returned an invalid branch batch. Try asking again.');
+        }
+        return branches.map(({ title, body }) => ({ title: title.trim(), body: body.trim() }));
+    }
+
+    /**
+     * @param {import('../crdt-graph.js').CRDTGraph} graph
+     * @param {string} runId
+     * @param {string} parentId
+     * @param {CanvasBranch[]} branches
+     */
+    _applyCanvasBranches(graph, runId, parentId, branches) {
+        if (graph !== this.graph) return;
+        const run = /** @type {{ canvasBranches?: unknown } | undefined} */ (graph.getNode(runId));
+        if (!run || Array.isArray(run.canvasBranches)) return;
+        const parent = /** @type {import('../graph-types.js').Node | undefined} */ (graph.getNode(parentId));
+        if (!parent) throw new Error('The branch parent was removed before the agent finished.');
+
+        const dimensions = this.canvas.getNodeDimensions();
+        const boardNodes = /** @type {import('../graph-types.js').Node[]} */ (graph.getAllNodes());
+        const occupied = boardNodes.map((node) => ({ ...node, ...dimensions.get(node.id) }));
+        const parentWidth = dimensions.get(parentId)?.width || parent.width || getDefaultNodeSize(parent.type).width;
+        let position = { x: parent.position.x + parentWidth + 80, y: parent.position.y };
+        const nodes = branches.map(({ title, body }) => {
+            const node = createNode(NodeType.NOTE, body, { title, position });
+            while (wouldOverlapNodes(position, node.width, node.height, occupied)) {
+                position = { ...position, y: position.y + node.height + 40 };
+            }
+            node.position = position;
+            occupied.push(node);
+            position = { ...position, y: position.y + node.height + 40 };
+            return node;
+        });
+        const edges = nodes.map(({ id }) => createEdge(parentId, id, EdgeType.BRANCH));
+        const links = nodes.map(({ id, title }) => ({ id, title }));
+
+        // Resolve the active graph again if history is used after reopening this canvas.
+        const activeGraph = () => this.graph?.sessionId === graph.sessionId ? this.graph : null;
+        const redo = () => {
+            const target = activeGraph();
+            if (!target?.getNode(parentId) || !target.getNode(runId)) return;
+            target.ydoc.transact(() => {
+                target.addNodesWithEdges(nodes, edges);
+                target.updateNode(runId, { canvasBranches: links });
+            }, 'local');
+            for (const node of nodes) {
+                if (!this.canvas.nodeElements.has(node.id)) this.canvas.renderNode(node);
+            }
+            for (const edge of edges) this.canvas.renderEdge(edge, target);
+            this.updateCollapseButtonForNode?.(parentId);
+            this.canvas.renderNode(target.getNode(runId));
+            this.updateEmptyState();
+        };
+        const undo = () => {
+            const target = activeGraph();
+            if (!target) return;
+            const ids = new Set(nodes.map(({ id }) => id));
+            const boardEdges = /** @type {import('../graph-types.js').Edge[]} */ (target.edges);
+            const removedEdges = boardEdges.filter((edge) => ids.has(edge.source) || ids.has(edge.target));
+            target.ydoc.transact(() => {
+                for (const id of ids) target.removeNode(id);
+                target.updateNode(runId, { canvasBranches: [] });
+            }, 'local');
+            for (const id of ids) this.canvas.removeNode(id);
+            for (const edge of removedEdges) this.canvas.removeEdge(edge.id);
+            this.updateCollapseButtonForNode?.(parentId);
+            const updatedRun = target.getNode(runId);
+            if (updatedRun) this.canvas.renderNode(updatedRun);
+            this.updateEmptyState();
+        };
+
+        redo();
+        this.undoManager.push({ type: 'CANVAS_BRANCHES', runId, undo, redo });
+    }
+
+    /**
+     * @param {RunConfig} config
+     * @param {string} input
+     * @param {{ text?: string } | null} contextObj
+     * @param {CanvasContext | null} [canvasContext]
+     */
+    async _startAgentRun(config, input, contextObj, canvasContext = null) {
         if (!input) {
             this.showToast?.(`Enter a prompt after /${config.slug}`, 'error');
             return;
         }
 
-        // Resolve credentials the same way /api/chat does.
+        const graph = this.graph;
+        if (!graph) return;
         const modelId = config.model;
-        const provider = (modelId || '').split('/')[0];
-        const apiKey = this.storage.getApiKeyForProvider(provider);
-        const baseUrl = this.storage.getBaseUrlForModel(modelId);
+        const baseUrl = this.adminMode ? null : this.chat.getBaseUrlForModel(modelId);
 
         const selectedText = contextObj?.text || null;
-        const parentIds = this.canvas.getSelectedNodeIds();
+        const parentIds = canvasContext?.nodes.map(({ id }) => id) ?? this.canvas.getSelectedNodeIds();
 
-        const initialContent = `**${config.name}:** ${input}\n\n*Starting...*`;
-        const node = createNode(NodeType.AGENT_RUN, initialContent, {
-            position: this.graph.autoPosition(parentIds.length > 0 ? parentIds : []),
-            model: modelId,
+        const initialContent = canvasContext ? '' : `**${config.name}:** ${input}\n\n*Starting...*`;
+        const node = {
+            ...createNode(NodeType.AGENT_RUN, initialContent, { position: graph.autoPosition(parentIds), model: modelId }),
             agentSlug: config.slug,
             agentName: config.name,
             agentIcon: config.icon,
+            canvasRun: Boolean(canvasContext),
             status: 'pending',
             todos: [],
             toolCalls: [],
             taskId: null,
             input,
             startedAt: Date.now(),
-        });
+        };
 
-        this.graph.addNode(node);
+        graph.addNode(node);
+        if (!this.canvas.nodeElements.has(node.id)) this.canvas.renderNode(node);
         for (const parentId of parentIds) {
+            if (!graph.getNode(parentId)) continue;
             const edge = createEdge(parentId, node.id, EdgeType.REFERENCE);
-            this.graph.addEdge(edge);
-            const parentNode = this.graph.getNode(parentId);
-            this.canvas.renderEdge(edge, parentNode.position, node.position);
+            graph.addEdge(edge);
+            this.canvas.renderEdge(edge, graph);
+            this.updateCollapseButtonForNode?.(parentId);
         }
 
         this.canvas.clearSelection();
@@ -160,34 +303,45 @@ class AgentsFeature extends FeaturePlugin {
         }
 
         const abortController = new AbortController();
+        const isCurrentRun = () => this.graph === graph && Boolean(graph.getNode(node.id));
+        /** @type {Record<string, string>} */
+        const streamHeaders = {};
+        /** @type {string | null} */
+        let taskId = null;
+        const stopTask = async () => {
+            if (!taskId) return;
+            try {
+                await fetch(apiUrl(`/api/agents/stop/${taskId}`), { method: 'POST', headers: streamHeaders });
+            } catch (err) {
+                console.warn('[AgentsFeature] stop request failed:', err);
+            }
+        };
         this.streamingManager.register(node.id, {
             abortController,
             featureId: 'agents',
             context: { type: 'agent-run', configId: config.id },
-            onStop: async (nodeId) => {
-                const n = this.graph.getNode(nodeId);
-                if (n?.taskId) {
-                    try {
-                        await fetch(apiUrl(`/api/agents/stop/${n.taskId}`), { method: 'POST' });
-                    } catch (err) {
-                        console.warn('[AgentsFeature] stop request failed:', err);
-                    }
-                }
-            },
+            onStop: stopTask,
         });
+        if (canvasContext) {
+            this._canvasRuns.set(node.id, () => {
+                if (isCurrentRun()) graph.updateNode(node.id, { status: 'stopped' });
+                this.streamingManager.stop(node.id);
+            });
+        }
 
         try {
-            const startHeaders = { 'Content-Type': 'application/json' };
             const token = await authManager.getIdToken();
-            if (token) startHeaders['Authorization'] = `Bearer ${token}`;
+            if (token) streamHeaders.Authorization = `Bearer ${token}`;
+            const apiKey = this.adminMode ? null : await this.chat.ensureCopilotAuthFresh(modelId);
 
             const startResp = await fetch(apiUrl('/api/agents/start'), {
                 method: 'POST',
-                headers: startHeaders,
+                headers: { ...streamHeaders, 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     agent: config,
                     input,
                     parent_messages: parentMessages,
+                    ...(canvasContext && { canvas_context: canvasContext }),
                     api_key: apiKey,
                     base_url: baseUrl,
                     model: modelId,
@@ -200,12 +354,12 @@ class AgentsFeature extends FeaturePlugin {
                 throw new Error(`Failed to start agent: ${startResp.statusText} ${detail}`);
             }
 
-            const { task_id: taskId } = await startResp.json();
-            this.graph.updateNode(node.id, { taskId, status: 'in_progress' });
-            this.canvas.renderNode(this.graph.getNode(node.id));
-
-            const streamHeaders = {};
-            if (token) streamHeaders['Authorization'] = `Bearer ${token}`;
+            ({ task_id: taskId } = await startResp.json());
+            if (!isCurrentRun() || abortController.signal.aborted) {
+                void stopTask();
+                throw new DOMException('Agent run stopped.', 'AbortError');
+            }
+            this.canvas.renderNode(graph.updateNode(node.id, { taskId, status: 'in_progress' }));
 
             const streamResp = await fetch(apiUrl(`/api/agents/stream/${taskId}`), {
                 method: 'GET',
@@ -218,83 +372,79 @@ class AgentsFeature extends FeaturePlugin {
             }
 
             let report = '';
-            const live = { todos: [], toolCalls: [] };
+            /** @type {{id: string, name: string, arguments: unknown, result?: unknown}[]} */
+            const toolCalls = [];
+            /** @type {CanvasBranch[] | undefined} */
+            let branches;
+            /** @type {Error | undefined} */
+            let streamError;
 
             await readSSEStream(streamResp, {
-                onEvent: (eventType, data) => {
+                onEvent: (/** @type {string} */ eventType, /** @type {string} */ data) => {
+                    if (!isCurrentRun() || abortController.signal.aborted) return;
                     if (eventType === 'message') {
                         report += data;
                         this.canvas.updateNodeContent(node.id, report, true);
-                        this.graph.updateNode(node.id, { content: report });
-                    } else if (eventType === 'thinking') {
-                        // v1 doesn't surface thinking in the node renderer.
-                        // The backend still forwards it for completeness.
+                        graph.updateNode(node.id, { content: report });
+                    } else if (eventType === 'canvas_branches' && canvasContext && !branches) {
+                        branches = this._parseCanvasBranches(data);
                     } else if (eventType === 'todo_update') {
                         try {
                             const payload = JSON.parse(data);
-                            live.todos = payload.todos || [];
-                            this.graph.updateNode(node.id, { todos: live.todos });
-                            this.canvas.renderNode(this.graph.getNode(node.id));
+                            this.canvas.renderNode(graph.updateNode(node.id, { todos: payload.todos || [] }));
                         } catch (e) {
                             console.warn('[AgentsFeature] bad todo_update:', e);
                         }
                     } else if (eventType === 'tool_call') {
                         try {
                             const payload = JSON.parse(data);
-                            live.toolCalls.push({ id: payload.id, name: payload.name, arguments: payload.arguments });
-                            this.graph.updateNode(node.id, { toolCalls: live.toolCalls });
-                            this.canvas.renderNode(this.graph.getNode(node.id));
+                            toolCalls.push({ id: payload.id, name: payload.name, arguments: payload.arguments });
+                            this.canvas.renderNode(graph.updateNode(node.id, { toolCalls }));
                         } catch (e) {
                             console.warn('[AgentsFeature] bad tool_call:', e);
                         }
                     } else if (eventType === 'tool_result') {
                         try {
                             const payload = JSON.parse(data);
-                            const tc = live.toolCalls.find((t) => t.id === payload.id);
+                            const tc = toolCalls.find((t) => t.id === payload.id);
                             if (tc) tc.result = payload.result;
-                            this.graph.updateNode(node.id, { toolCalls: live.toolCalls });
-                            this.canvas.renderNode(this.graph.getNode(node.id));
+                            this.canvas.renderNode(graph.updateNode(node.id, { toolCalls }));
                         } catch (e) {
                             console.warn('[AgentsFeature] bad tool_result:', e);
                         }
-                    } else if (eventType === 'error') {
-                        const message = (() => {
-                            try { return JSON.parse(data).message; } catch { return data; }
-                        })();
-                        this.graph.updateNode(node.id, { status: 'failed', error: message });
-                        this.canvas.renderNode(this.graph.getNode(node.id));
                     }
                 },
-                onDone: () => {
-                    this.streamingManager.unregister(node.id);
-                    const current = this.graph.getNode(node.id);
-                    if (current?.status !== 'failed') {
-                        this.graph.updateNode(node.id, { status: 'completed', completedAt: Date.now() });
-                    }
-                    this.canvas.updateNodeContent(node.id, report || current?.content || '', false);
-                    this.canvas.renderNode(this.graph.getNode(node.id));
-                    this.saveSession();
-                    this.generateNodeSummary?.(node.id);
+                onError: (/** @type {Error} */ err) => {
+                    streamError = err;
                 },
-                onError: (err) => {
-                    this.streamingManager.unregister(node.id);
-                    if (err.name === 'AbortError') return;
-                    throw err;
-                },
+            }, { requireDone: Boolean(canvasContext) });
+            if (streamError) throw streamError;
+            abortController.signal.throwIfAborted();
+            if (!isCurrentRun()) return;
+            if (branches && canvasContext) this._applyCanvasBranches(graph, node.id, canvasContext.branch_parent_id, branches);
+            const current = graph.updateNode(node.id, {
+                status: 'completed', completedAt: Date.now(), content: report || initialContent,
             });
+            this.canvas.renderNode(current);
+            this.saveSession();
+            if (report) this.generateNodeSummary?.(node.id);
         } catch (err) {
-            this.streamingManager.unregister(node.id);
-            const aborted = err.name === 'AbortError';
-            this.graph.updateNode(node.id, {
+            if (!isCurrentRun()) return;
+            const aborted = abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError');
+            const message = err instanceof Error ? err.message : 'Agent run failed.';
+            this.canvas.renderNode(graph.updateNode(node.id, {
                 status: aborted ? 'stopped' : 'failed',
-                error: aborted ? null : err.message,
-            });
-            this.canvas.renderNode(this.graph.getNode(node.id));
+                error: aborted ? null : message,
+            }));
             this.saveSession();
             if (!aborted) {
                 console.error('[AgentsFeature] agent run failed:', err);
-                this.showToast?.(err.message || 'Agent run failed', 'error');
+                if (canvasContext) void stopTask();
+                this.showToast?.(message, 'error');
             }
+        } finally {
+            this._canvasRuns.delete(node.id);
+            this.streamingManager.unregister(node.id);
         }
     }
 

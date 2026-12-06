@@ -37,9 +37,10 @@ def build_chat_model(request: AgentRunRequest) -> ChatLiteLLM:
     # Copilot transformations apply identically.
     kwargs: dict[str, Any] = {
         "model": model,
-        "temperature": request.agent.temperature,
         "streaming": True,
     }
+    if request.agent.temperature is not None:
+        kwargs["temperature"] = request.agent.temperature
     if request.api_key:
         kwargs["api_key"] = request.api_key
     if request.base_url:

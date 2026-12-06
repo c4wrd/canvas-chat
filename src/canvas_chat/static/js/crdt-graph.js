@@ -813,7 +813,7 @@ class CRDTGraph extends EventEmitter {
 
         // Flatten other arrays that might be nested (options, rowItems, colItems, etc.)
         // Y.Array.push(array) creates nested arrays, so we need to flatten on extraction
-        const arrayFields = ['options', 'rowItems', 'colItems', 'contextNodeIds'];
+        const arrayFields = ['options', 'rowItems', 'colItems', 'contextNodeIds', 'canvasBranches'];
         for (const field of arrayFields) {
             if (node[field] && Array.isArray(node[field])) {
                 node[field] = node[field].flat();
@@ -861,6 +861,19 @@ class CRDTGraph extends EventEmitter {
         this.emit('nodeAdded', node);
 
         return node;
+    }
+
+    /**
+     * Add prepared nodes and their edges in one graph transaction.
+     * @param {Object[]} nodes
+     * @param {Object[]} edges
+     */
+    addNodesWithEdges(nodes, edges) {
+        this.ydoc.transact(() => {
+            for (const node of nodes) this._addNodeToCRDT(node);
+            for (const edge of edges) this._addEdgeToCRDT(edge);
+        }, 'local');
+        for (const node of nodes) this.emit('nodeAdded', node);
     }
 
     /**

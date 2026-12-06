@@ -6,7 +6,7 @@ import time
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class SubAgentModel(BaseModel):
@@ -36,7 +36,7 @@ class AgentConfigModel(BaseModel):
     description: str = ""
     system_prompt: str
     model: str
-    temperature: float = 0.7
+    temperature: float | None = 0.7
     tools: list[str] = Field(default_factory=list)
     filesystem_enabled: bool = True
     max_iterations: int = 25
@@ -52,12 +52,33 @@ class ParentMessage(BaseModel):
     content: str
 
 
+class CanvasNodeSnapshot(BaseModel):
+    id: str
+    title: str
+    content: str
+
+
+class CanvasContext(BaseModel):
+    nodes: list[CanvasNodeSnapshot] = Field(min_length=1)
+    branch_parent_id: str
+
+    @model_validator(mode="after")
+    def validate_selection(self) -> CanvasContext:
+        node_ids = {node.id for node in self.nodes}
+        if len(node_ids) != len(self.nodes) or self.branch_parent_id not in node_ids:
+            raise ValueError(
+                "Use distinct canvas nodes and a branch parent in the selection"
+            )
+        return self
+
+
 class AgentRunRequest(BaseModel):
     """Request body for POST /api/agents/start."""
 
     agent: AgentConfigModel
     input: str
     parent_messages: list[ParentMessage] = Field(default_factory=list)
+    canvas_context: CanvasContext | None = None
     api_key: str | None = None
     base_url: str | None = None
     # Allow overriding the config's model at run time (e.g., user picked a

@@ -7,10 +7,16 @@ from typing import TYPE_CHECKING
 
 from deepagents import create_deep_agent
 
+from canvas_chat.agents.canvas_actions import (
+    CANVAS_SYSTEM_PROMPT,
+    CanvasBranchBatch,
+    build_branch_tool,
+)
 from canvas_chat.agents.llm_bridge import build_chat_model
 from canvas_chat.agents.tool_bridge import get_langchain_tools
 
 if TYPE_CHECKING:
+    from langchain_core.language_models import BaseChatModel
     from langgraph.graph.state import CompiledStateGraph
 
     from canvas_chat.agents.models import AgentRunRequest
@@ -18,7 +24,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def build_agent(request: AgentRunRequest) -> CompiledStateGraph:
+def build_agent(
+    request: AgentRunRequest,
+    *,
+    chat_model: BaseChatModel | None = None,
+    staged_branches: list[CanvasBranchBatch] | None = None,
+) -> CompiledStateGraph:
     """Build a deep agent graph from a run request.
 
     v1 only wires the flat (no-subagent) form. The agent config's
@@ -26,8 +37,15 @@ def build_agent(request: AgentRunRequest) -> CompiledStateGraph:
     without a schema migration.
     """
     config = request.agent
-    chat_model = build_chat_model(request)
-    tools = get_langchain_tools(config.tools)
+    chat_model = chat_model if chat_model is not None else build_chat_model(request)
+    if request.canvas_context is None:
+        tools = get_langchain_tools(config.tools)
+        system_prompt = config.system_prompt or None
+    else:
+        tools = []
+        if staged_branches is not None:
+            tools.append(build_branch_tool(staged_branches))
+        system_prompt = CANVAS_SYSTEM_PROMPT
 
     logger.info(
         "[agents.builder] Building agent slug=%s model=%s tools=%s",
@@ -39,7 +57,7 @@ def build_agent(request: AgentRunRequest) -> CompiledStateGraph:
     graph = create_deep_agent(
         model=chat_model,
         tools=tools,
-        system_prompt=config.system_prompt or None,
+        system_prompt=system_prompt,
         name=config.slug,
     )
     return graph

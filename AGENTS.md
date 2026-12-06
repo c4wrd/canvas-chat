@@ -120,6 +120,7 @@ canvas-chat/
 | `src/canvas_chat/static/js/plugins/git-repo.js`  | GitRepoFeature class   | Git repository fetching with file selection (`/git` command) |
 | `src/canvas_chat/static/js/plugins/youtube.js`   | YouTubeFeature class   | YouTube video fetching with transcript (`/youtube` command)  |
 | `src/canvas_chat/static/js/plugins/url-fetch.js` | UrlFetchFeature class  | Generic URL fetching (`/fetch` command)                      |
+| `src/canvas_chat/static/js/plugins/agents.js` | Agent runs and Canvas Agent | Agent requests, branch batches, and undo |
 
 #### Example plugins
 
@@ -169,6 +170,7 @@ canvas-chat/
 | `src/canvas_chat/file_upload_registry.py`       | File upload handler registration   | Registering Python file upload handlers              |
 | `src/canvas_chat/file_upload_handler_plugin.py` | FileUploadHandlerPlugin base class | File upload handler plugin base class                |
 | `src/canvas_chat/plugins/`                      | Python plugin modules              | Backend plugins (matrix_handler, code_handler, etc.) |
+| `src/canvas_chat/agents/canvas_actions.py`       | Canvas Agent intent and branch tool | Structured branch batches for browser-side application |
 | `modal_app.py`                                  | Modal deployment config            | Deployment settings                                  |
 
 ### Key constants and their locations
@@ -184,6 +186,7 @@ canvas-chat/
 | `MODEL_REGISTRY`                    | `app.py:MODEL_REGISTRY`                 | Static model list per provider (OpenAI, Anthropic, Google, Groq, GitHub, OpenRouter) |
 | `PROVIDER_ENDPOINTS`                | `app.py:PROVIDER_ENDPOINTS`             | Model-list API URLs per provider (openai, groq, github, openrouter) |
 | `PROVIDER_REGISTRY_NAME`            | `app.py:PROVIDER_REGISTRY_NAME`         | Lowercase provider key -> display name for registry merge (e.g., "openrouter" -> "OpenRouter"). Use this instead of `str.capitalize()` which mishandles multi-case names. |
+| `CANVAS_INTENT_PROMPT`, `CANVAS_SYSTEM_PROMPT` | `agents/canvas_actions.py` | Canvas edit intent classification and selected-node instructions |
 | CSS variables                       | `style.css:10-75`                       | Colors, sizing, theming                                 |
 
 ### Zoom levels (semantic zoom)
@@ -449,6 +452,7 @@ git commit -m "message"
 - The workspace header exposes canvas creation, sessions, and node search. The Workspace disclosure contains secondary commands.
 - The composer owns request controls and derives its destination and explicit context list from the canvas selection. Inherited context still comes from graph traversal. Use the canvas selection methods for node actions so mouse, keyboard, and touch update the same state.
 - The composer observes header and input height to keep the canvas viewport clear. Viewport controls reuse the canvas view box and fit-to-content behavior.
+- Canvas Agent snapshots the selected node text and composer-selected branch parent at send time. The agent runtime classifies edit intent from the prompt, then stages a typed branch batch when creation was requested. The browser applies it to the original canvas only after `done`, as one CRDT transaction and one undo entry. `/decompose` continues to preview a list split before creation.
 
 ### Plugin architecture
 

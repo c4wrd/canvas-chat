@@ -2476,7 +2476,7 @@ class Canvas {
             'click',
             (e) => {
                 // Skip resize handles - they shouldn't select
-                if (e.target.closest('.resize-handle, .context-toggle, .node-more')) return;
+                if (e.target.closest('.resize-handle, .context-toggle, .node-more, .agent-run-branches button')) return;
 
                 // Handle tag remove button
                 const removeBtn = e.target.closest('.node-tag-remove');
