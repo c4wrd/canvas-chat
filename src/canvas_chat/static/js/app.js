@@ -46,6 +46,7 @@ import { extractExcerptText as _extractExcerptText } from './highlight-utils.js'
 import { wrapNode } from './node-protocols.js';
 import { SearchIndex, getNodeTypeIcon } from './search.js';
 import { readSSEStream } from './sse.js';
+import { SideChat } from './side-chat.js';
 import {
     apiUrl,
     buildMessagesForApi,
@@ -168,6 +169,7 @@ class App {
 
         // Initialize canvas
         this.canvas = new Canvas('canvas-container', 'canvas');
+        this.setupSideChat(this.canvas);
 
         // Configure streaming manager with canvas and graph getter
         this.streamingManager.setCanvas(this.canvas);
@@ -976,6 +978,7 @@ class App {
             storage.addRecentModel(this.currentModel);
         }
         this.renderModelPickerTrigger();
+        this.sideChat?.refreshControls();
         this.updateThinkingControls(this.modelCapabilitiesMap?.[this.currentModel] || null);
         this.modelBrowser?.render();
     }
@@ -1083,6 +1086,7 @@ class App {
         // Render graph
         this.canvas.renderGraph(this.graph);
         this.updateSelectedIndicator([]);
+        void this.sideChat?.setSession(session.id);
 
         // Update navigation button states and collapse visibility after rendering
         // Use triple requestAnimationFrame to ensure edges are rendered first
@@ -1156,6 +1160,7 @@ class App {
             // Render empty graph (will populate via sync)
             this.canvas.renderGraph(this.graph);
             this.updateSelectedIndicator([]);
+            void this.sideChat?.setSession(sessionId);
 
             // Update UI
             this.sessionName.textContent = this.session.name;
@@ -1193,6 +1198,7 @@ class App {
 
         this.canvas.clear();
         this.updateSelectedIndicator([]);
+        void this.sideChat?.setSession(sessionId);
 
         this.sessionName.textContent = this.session.name;
         storage.setLastSessionId(this.session.id);
@@ -1948,6 +1954,70 @@ class App {
         return request;
     }
 
+    /** @param {Canvas} canvas */
+    setupSideChat(canvas) {
+        if (!document.getElementById('side-chat')) return;
+        this.sideChat = new SideChat({
+            getSelection: () => canvas.getSelectedNodeIds().flatMap((id) => {
+                const node = /** @type {(import('./graph-types.js').Node & {imageData?: string, mimeType?: string}) | undefined} */ (this.graph?.getNode(id));
+                if (!node) return [];
+                const label = (node.title || node.summary || node.content?.trim() || 'Untitled node')
+                    .split('\n')[0].slice(0, 72);
+                const content = node.type === NodeType.MATRIX ? formatMatrixAsText(node) : node.content || '';
+                return [{ id, label, content, imageData: node.imageData, mimeType: node.mimeType }];
+            }),
+            locateNode: (id) => canvas.panToNode(id),
+            getModelLabel: () => {
+                const id = this.getCurrentModel();
+                return this.availableModels.find((model) => model.id === id)?.name || id;
+            },
+            chooseModel: (trigger) => this.modelBrowser.open(trigger),
+            stream: (messages, signal, onChunk) => this.streamSideChat(messages, signal, onChunk),
+            load: (id) => storage.getSideChat(id),
+            save: (id, turns) => storage.saveSideChat(id, turns),
+            renderMarkdown: (content) => canvas.renderMarkdown(content),
+            onOpen: () => this.closeTagDrawer(),
+        });
+    }
+
+    /**
+     * @param {import('./chat.js').ChatMessage[]} messages
+     * @param {AbortSignal} signal
+     * @param {(chunk: string) => void} onChunk
+     */
+    async streamSideChat(messages, signal, onChunk) {
+        const request = /** @type {{model: string, api_key?: string|null, enable_tools?: boolean}} */ (
+            this.buildLLMRequest({ messages })
+        );
+        request.enable_tools = false;
+        if (!this.adminMode && request.model.startsWith('github_copilot/')) {
+            request.api_key = await chat.ensureCopilotAuthFresh(request.model);
+        }
+        const headers = new Headers({ 'Content-Type': 'application/json' });
+        const token = await authManager.getIdToken();
+        if (token) headers.set('Authorization', 'Bearer ' + token);
+
+        const response = await fetch(apiUrl('/api/chat'), {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(request),
+            signal,
+        });
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            throw new Error(typeof body?.detail === 'string' ? body.detail : 'Request failed (' + response.status + ').');
+        }
+        /** @type {Error|null} */
+        let streamError = null;
+        await readSSEStream(response, {
+            onEvent: (/** @type {string} */ type, /** @type {string} */ data) => {
+                if (type === 'message') onChunk(data);
+            },
+            onError: (/** @type {Error} */ error) => { streamError = error; },
+        }, { requireDone: true });
+        if (streamError) throw chat.handleCopilotAuthError(streamError);
+    }
+
     /**
      *
      */
@@ -2005,10 +2075,11 @@ class App {
         const syncInsets = new ResizeObserver(() => {
             document.documentElement.style.setProperty('--canvas-top', toolbar.offsetHeight + 'px');
             document.documentElement.style.setProperty('--input-height', composer.offsetHeight + 'px');
-            this.canvas?.handleResize();
         });
         syncInsets.observe(toolbar);
         syncInsets.observe(composer);
+        const canvas = document.getElementById('canvas-container');
+        if (canvas) new ResizeObserver(() => this.canvas?.handleResize()).observe(canvas);
     }
 
     /**
@@ -3877,7 +3948,7 @@ print("Hello from Pyodide!")
         }
 
         // Auto-open tag drawer when 2+ nodes selected
-        if (selectedIds.length >= 2) {
+        if (selectedIds.length >= 2 && !this.sideChat?.visible) {
             this.openTagDrawer();
         }
 
@@ -4724,6 +4795,7 @@ print("Hello from Pyodide!")
      * @param {string[]} selectedIds
      */
     updateSelectedIndicator(selectedIds) {
+        if (this.sideChat?.visible) this.sideChat.refreshContext();
         const list = document.getElementById('composer-context-list');
         const destination = document.getElementById('composer-destination');
         const canvasAgent = document.getElementById('canvas-agent-toggle');

@@ -616,7 +616,9 @@ class ModalManager {
         for (const id of modalIds) {
             const modal = document.getElementById(id);
             if (modal && modal.style.display === 'flex') {
-                modal.style.display = 'none';
+                const { modelBrowser } = /** @type {{modelBrowser?: import('./model-browser.js').ModelBrowser}} */ (this.app);
+                if (id === 'model-selector-modal' && modelBrowser) modelBrowser.close();
+                else modal.style.display = 'none';
                 // Release any edit locks if closing edit modals
                 if (id === 'edit-title-modal' || id === 'edit-content-modal') {
                     this.app.editingNodeId = null;
@@ -690,6 +692,8 @@ class ModalManager {
                 e.stopPropagation();
                 const sessionId = btn.dataset.deleteId;
                 // No confirmation - user can create new sessions easily
+                const { sideChat } = /** @type {{sideChat?: import('./side-chat.js').SideChat}} */ (this.app);
+                sideChat?.discardSession(sessionId);
                 await storage.deleteSession(sessionId);
                 // If deleting current session, create new one
                 if (this.app.session.id === sessionId) {

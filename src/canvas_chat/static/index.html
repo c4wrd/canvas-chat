@@ -56,6 +56,7 @@
                 <button id="new-canvas-btn" class="workspace-action" type="button">New canvas</button>
                 <button id="sessions-btn" class="workspace-action" type="button">Sessions</button>
                 <button id="search-btn" class="workspace-action" type="button">Search</button>
+                <button id="side-chat-toggle" class="workspace-action" type="button" aria-controls="side-chat" aria-expanded="false">Side chat</button>
                 <details class="workspace-menu">
                     <summary>Workspace</summary>
                     <nav class="app-menu-bar" aria-label="Application menu">
@@ -161,6 +162,45 @@
             </div>
 
         </div>
+
+        <aside id="side-chat" class="side-chat" aria-labelledby="side-chat-title" hidden>
+            <header class="side-chat-header">
+                <h2 id="side-chat-title">Side chat</h2>
+                <div class="side-chat-actions">
+                    <button type="button" data-chat-new disabled>New chat</button>
+                    <button type="button" data-chat-mode>Float</button>
+                    <button type="button" data-chat-close aria-label="Close side chat">×</button>
+                </div>
+            </header>
+            <div class="side-chat-reset" data-chat-reset hidden>
+                <span>Clear this conversation?</span>
+                <button type="button" data-chat-cancel>Cancel</button>
+                <button type="button" data-chat-clear>Clear</button>
+            </div>
+            <div class="side-chat-history" data-chat-history tabindex="0" aria-label="Side chat conversation">
+                <div class="side-chat-empty" data-chat-empty>
+                    <h3>What’s on your mind?</h3>
+                    <p>Ask a question, or select nodes on the canvas to bring them into the conversation.</p>
+                </div>
+                <div data-chat-messages></div>
+            </div>
+            <form class="side-chat-composer">
+                <label class="side-chat-context">
+                    <input type="checkbox" data-chat-context checked />
+                    Use selected nodes
+                    <span data-chat-count></span>
+                </label>
+                <div class="side-chat-sources" data-chat-sources aria-label="Nodes attached to the next message"></div>
+                <textarea rows="2" data-chat-input aria-label="Message side chat" placeholder="Ask anything…"></textarea>
+                <p class="side-chat-status" data-chat-status role="status"></p>
+                <div class="side-chat-footer">
+                    <button type="button" class="side-chat-model" data-chat-model>Choose model</button>
+                    <button type="button" data-chat-retry hidden>Retry</button>
+                    <button type="button" data-chat-stop hidden>Stop</button>
+                    <button type="submit" data-chat-send>Send</button>
+                </div>
+            </form>
+        </aside>
 
         <!-- Main Canvas Area -->
         <div id="canvas-container">

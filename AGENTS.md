@@ -95,6 +95,7 @@ canvas-chat/
 | `src/canvas_chat/static/js/utils.js`       | Pure utility functions                                                 | Image resizing, error formatting, text processing                                                        |
 | `src/canvas_chat/static/js/model-utils.js` | Model utility functions                                                | Model-related utilities                                                                                  |
 | `src/canvas_chat/static/js/model-browser.js` | Model browser modal and filtering helpers                            | Main chat model selection UI, provider filtering, model search                                            |
+| `src/canvas_chat/static/js/side-chat.js` | Docked and floating chat controller                                    | Side chat history, selected-node snapshots, streaming UI, and panel behavior                             |
 
 #### Plugin architecture modules
 
@@ -156,6 +157,7 @@ canvas-chat/
 | `src/canvas_chat/static/css/canvas.css`     | Canvas-specific styles        | SVG canvas, pan/zoom, viewport               |
 | `src/canvas_chat/static/css/components.css` | Reusable components           | Buttons, inputs, tooltips, shared components |
 | `src/canvas_chat/static/css/input.css`      | Input area styles             | Chat input, textarea, input controls         |
+| `src/canvas_chat/static/css/side-chat.css`  | Side chat and workspace insets | Docked, floating, and narrow-screen layouts  |
 | `src/canvas_chat/static/css/matrix.css`     | Matrix node styles            | Matrix table, cell styling                   |
 | `src/canvas_chat/static/css/modals.css`     | Modal styles                  | Modal dialogs, overlays, forms               |
 | `src/canvas_chat/static/css/nodes.css`      | Node-specific styles          | Node containers, content, headers            |
@@ -188,6 +190,7 @@ canvas-chat/
 | `MODEL_REGISTRY`                    | `app.py:MODEL_REGISTRY`                 | Static model list per provider (OpenAI, Anthropic, Google, Groq, GitHub, OpenRouter) |
 | `PROVIDER_ENDPOINTS`                | `app.py:PROVIDER_ENDPOINTS`             | Model-list API URLs per provider (openai, groq, github, openrouter) |
 | `PROVIDER_REGISTRY_NAME`            | `app.py:PROVIDER_REGISTRY_NAME`         | Lowercase provider key -> display name for registry merge (e.g., "openrouter" -> "OpenRouter"). Use this instead of `str.capitalize()` which mishandles multi-case names. |
+| `SIDE_CHATS_STORE`, `SIDE_CHAT_LAYOUT_KEY` | `storage.js`, `side-chat.js` | IndexedDB store for per-canvas side chat history and localStorage key for panel placement and visibility |
 | `CANVAS_INTENT_PROMPT`, `CANVAS_SYSTEM_PROMPT` | `agents/canvas_actions.py` | Canvas edit intent classification and selected-node instructions |
 | CSS variables                       | `style.css:10-75`                       | Colors, sizing, theming                                 |
 
@@ -455,6 +458,8 @@ git commit -m "message"
 - The composer owns request controls and derives its destination and explicit context list from the canvas selection. Inherited context still comes from graph traversal. Use the canvas selection methods for node actions so mouse, keyboard, and touch update the same state.
 - The composer observes header and input height to keep the canvas viewport clear. Viewport controls reuse the canvas view box and fit-to-content behavior.
 - Canvas Agent snapshots the selected node text and composer-selected branch parent at send time. The agent runtime classifies edit intent from the prompt, then stages a typed branch batch when creation was requested. The browser applies it to the original canvas only after `done`, as one CRDT transaction and one undo entry. `/decompose` continues to preview a list split before creation.
+- Side chat follows the explicit canvas selection when its context checkbox is enabled. It snapshots node text and images at send time and keeps a private, browser-local transcript per canvas in IndexedDB. It uses the shared model picker and chat endpoint. Its stream and stop/retry controls are independent of graph nodes, and switching canvases stops the active reply.
+- Docking Side chat reserves workspace width on desktop and places the panel between the canvas and its composer on narrow screens. Floating uses a draggable overlay. The canvas observes its container size so both docking and composer height changes update the view box.
 
 ### Plugin architecture
 

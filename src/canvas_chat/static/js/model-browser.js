@@ -184,11 +184,10 @@ export class ModelBrowser {
         this.recentList?.addEventListener('click', (event) => this.handleModelClick(event));
     }
 
-    /**
-     *
-     */
-    open() {
+    /** @param {HTMLElement|null} [returnFocus] */
+    open(returnFocus = null) {
         if (!this.modal) return;
+        this.returnFocus = returnFocus;
         this.modal.style.display = 'flex';
         this.render();
         window.requestAnimationFrame(() => this.searchInput?.focus());
@@ -200,6 +199,8 @@ export class ModelBrowser {
     close() {
         if (this.modal) {
             this.modal.style.display = 'none';
+            this.returnFocus?.focus();
+            this.returnFocus = null;
         }
     }
 

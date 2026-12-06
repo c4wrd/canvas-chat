@@ -68,9 +68,10 @@
 // =============================================================================
 
 const DB_NAME = 'canvas-chat';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const SESSIONS_STORE = 'sessions';
 const AGENT_CONFIGS_STORE = 'agentConfigs';
+const SIDE_CHATS_STORE = 'sideChats';
 const COPILOT_AUTH_KEY = 'canvas-chat-copilot-auth';
 
 /**
@@ -134,6 +135,10 @@ class Storage {
                     const store = db.createObjectStore(AGENT_CONFIGS_STORE, { keyPath: 'id' });
                     store.createIndex('slug', 'slug', { unique: true });
                     store.createIndex('updated_at', 'updated_at', { unique: false });
+                }
+
+                if (!db.objectStoreNames.contains(SIDE_CHATS_STORE)) {
+                    db.createObjectStore(SIDE_CHATS_STORE);
                 }
             };
         });
@@ -230,12 +235,11 @@ class Storage {
     async deleteSession(id) {
         const db = await this.ensureDB();
         await new Promise((resolve, reject) => {
-            const tx = db.transaction(SESSIONS_STORE, 'readwrite');
-            const store = tx.objectStore(SESSIONS_STORE);
-            const request = store.delete(id);
-
-            request.onsuccess = () => resolve();
-            request.onerror = () => reject(request.error);
+            const tx = db.transaction([SESSIONS_STORE, SIDE_CHATS_STORE], 'readwrite');
+            tx.objectStore(SESSIONS_STORE).delete(id);
+            tx.objectStore(SIDE_CHATS_STORE).delete(id);
+            tx.oncomplete = () => resolve(undefined);
+            tx.onabort = () => reject(tx.error);
         });
 
         // Fire-and-forget remote delete
@@ -244,6 +248,36 @@ class Storage {
                 console.warn('[Storage] Remote delete error:', err);
             });
         }
+    }
+
+    /**
+     * @param {string} sessionId
+     * @returns {Promise<import('./side-chat.js').SideChatTurn[]>}
+     */
+    async getSideChat(sessionId) {
+        const db = await this.ensureDB();
+        return new Promise((resolve, reject) => {
+            const request = db.transaction(SIDE_CHATS_STORE).objectStore(SIDE_CHATS_STORE).get(sessionId);
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    /**
+     * @param {string} sessionId
+     * @param {import('./side-chat.js').SideChatTurn[]} turns
+     * @returns {Promise<void>} Resolves when the transcript update commits.
+     */
+    async saveSideChat(sessionId, turns) {
+        const db = await this.ensureDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(SIDE_CHATS_STORE, 'readwrite');
+            const store = tx.objectStore(SIDE_CHATS_STORE);
+            if (turns.length) store.put(turns, sessionId);
+            else store.delete(sessionId);
+            tx.oncomplete = () => resolve(undefined);
+            tx.onabort = () => reject(tx.error);
+        });
     }
 
     // --- Agent Configs (IndexedDB, DB v2+) ---

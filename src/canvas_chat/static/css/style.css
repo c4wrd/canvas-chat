@@ -19,6 +19,7 @@
 
 /* Input: bottom chat input area */
 @import url('input.css');
+@import url('side-chat.css');
 
 /* Modals: settings, help, session list, committee */
 @import url('modals.css');
