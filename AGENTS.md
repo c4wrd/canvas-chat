@@ -37,6 +37,8 @@ This includes:
 - 2026-06-19: Use `mise` tasks (for example, `mise run test` and `mise run typecheck`) for project commands.
 - 2026-06-19: When adding a new LLM provider, wire it end-to-end: (1) `PROVIDER_ENDPOINTS` + `PROVIDER_REGISTRY_NAME` + `fetch_<provider>_models()` + `get_provider_models` branch in `app.py`; (2) `MODEL_REGISTRY` entries with the matching display-name provider; (3) `_getStorageKeyForProvider`, `hasAnyLLMApiKey`, `getConfiguredProviders` in `storage.js`; (4) `loadModels` providers list + `saveSettings` keys in `app.js`; (5) `showSettingsModal` key load in `modal-manager.js`; (6) the API key `<input>` in `index.html`; (7) `ApiKeys`/`ProviderName` typedefs in `storage.js`. Do NOT use `str.capitalize()` for provider display names in registry-merge logic — it mishandles multi-case names ("openai" -> "Openai"); use `PROVIDER_REGISTRY_NAME` instead.
 
+- 2026-12-05: Follow an explicit user request to land a change directly on `main` without a pull request.
+
 **Python commands:** Use `pixi run python` when running project Python commands so the pixi environment and dependencies are active.
 
 ## Codebase map
