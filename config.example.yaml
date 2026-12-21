@@ -34,6 +34,11 @@
 
 models:
     # OpenAI models
+    - id: 'openai/gpt-6.3-astra'
+      name: 'GPT-6.3 Astra'
+      apiKeyEnvVar: 'OPENAI_API_KEY'
+      contextWindow: 1050000
+
     - id: 'openai/gpt-6.2-astra'
       name: 'GPT-6.2 Astra'
       apiKeyEnvVar: 'OPENAI_API_KEY'
@@ -96,6 +101,11 @@ models:
       contextWindow: 1000000
 
     # Google models
+    - id: 'gemini/gemini-helium'
+      name: 'Gemini Helium'
+      apiKeyEnvVar: 'GEMINI_API_KEY'
+      contextWindow: 1048576
+
     - id: 'gemini/gemini-4-neon'
       name: 'Gemini 4 Neon'
       apiKeyEnvVar: 'GEMINI_API_KEY'
@@ -122,6 +132,11 @@ models:
       contextWindow: 1048576
 
     # Groq models (fast inference)
+    - id: 'groq/qwen/qwen3.8-27b'
+      name: 'Qwen 3.8 27B'
+      apiKeyEnvVar: 'GROQ_API_KEY'
+      contextWindow: 131072
+
     - id: 'groq/openai/gpt-oss-120b'
       name: 'GPT-OSS 120B (Groq)'
       apiKeyEnvVar: 'GROQ_API_KEY'

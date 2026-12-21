@@ -187,8 +187,8 @@ canvas-chat/
 | `PRIORITY`                          | `feature-registry.js:8-12`              | Plugin priority levels (BUILTIN > OFFICIAL > COMMUNITY) |
 | `PluginConfig`                      | `config.py:78-197`                      | Plugin configuration dataclass (JS/PY/paired plugins)   |
 | `CANVAS_CHAT_ENABLE_GITHUB_COPILOT` | `config.py:is_github_copilot_enabled()` | Enable/disable GitHub Copilot (default: true)           |
-| `MODEL_REGISTRY`                    | `app.py:MODEL_REGISTRY`                 | Static model list per provider (OpenAI, Anthropic, Google, Groq, GitHub, OpenRouter) |
-| `PROVIDER_ENDPOINTS`                | `app.py:PROVIDER_ENDPOINTS`             | Model-list API URLs per provider (openai, groq, github, openrouter) |
+| `MODEL_REGISTRY`                    | `app.py:MODEL_REGISTRY`                 | Static fallback models merged with live catalogs. Anthropic discovery uses paginated /v1/models and provider capability flags. |
+| `PROVIDER_ENDPOINTS`                | `app.py:PROVIDER_ENDPOINTS`             | Model-list API URLs per provider (openai, anthropic, groq, github, openrouter) |
 | `PROVIDER_REGISTRY_NAME`            | `app.py:PROVIDER_REGISTRY_NAME`         | Lowercase provider key -> display name for registry merge (e.g., "openrouter" -> "OpenRouter"). Use this instead of `str.capitalize()` which mishandles multi-case names. |
 | `SIDE_CHATS_STORE`, `SIDE_CHAT_LAYOUT_KEY` | `storage.js`, `side-chat.js` | IndexedDB store for per-canvas side chat history and localStorage key for panel placement and visibility |
 | `CANVAS_INTENT_PROMPT`, `CANVAS_SYSTEM_PROMPT` | `agents/canvas_actions.py` | Canvas edit intent classification and selected-node instructions |

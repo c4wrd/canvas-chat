@@ -273,6 +273,23 @@ def test_anthropic_static_provider_models_include_opus_4_8():
 
 
 NEW_FRONTIER_MODELS = [
+    (
+        "openrouter/google/gemini-helium",
+        "Gemini Helium (via OpenRouter)",
+        "OpenRouter",
+        1048576,
+        False,
+    ),
+    (
+        "openrouter/openai/gpt-6.3-astra",
+        "GPT-6.3 Astra (via OpenRouter)",
+        "OpenRouter",
+        1050000,
+        True,
+    ),
+    ("groq/qwen/qwen3.8-27b", "Qwen 3.8 27B", "Groq", 131072, False),
+    ("gemini/gemini-helium", "Gemini Helium", "Google", 1048576, True),
+    ("openai/gpt-6.3-astra", "GPT-6.3 Astra", "OpenAI", 1050000, True),
     ("anthropic/claude-fable-5-2", "Claude Fable 5.2", "Anthropic", 1000000, True),
     ("anthropic/claude-opus-5-5", "Claude Opus 5.5", "Anthropic", 1000000, True),
     ("anthropic/claude-sonnet-5-5", "Claude Sonnet 5.5", "Anthropic", 1000000, True),
@@ -383,3 +400,66 @@ def test_helper_reasoning_limits_leave_plain_models_alone():
     kwargs = {"model": "openai/gpt-4o-mini", "max_tokens": 50}
     app_module.apply_helper_reasoning_limits(kwargs)
     assert kwargs == {"model": "openai/gpt-4o-mini", "max_tokens": 50}
+
+
+def test_live_chat_filter_accepts_new_families():
+    for model in ("gpt-6.3-astra", "minimaxai/minimax-m2.7", "meta-models/muse-spark-open"):
+        assert app_module.is_chat_model(model)
+    for model in ("gpt-6-audio", "gpt-6-image", "gpt-6-realtime"):
+        assert not app_module.is_chat_model(model)
+
+
+def test_anthropic_discovery_merges_pages_and_registry(monkeypatch):
+    class Client(_FakeAsyncClient):
+        async def get(self, url, headers, params):
+            assert url == "https://api.anthropic.com/v1/models"
+            assert headers["x-api-key"] == "test-key"
+            if "after_id" in params:
+                assert params["after_id"] == "claude-new"
+                return _FakeResponse(200, {"data": [{"id": "claude-opus-5-5"}]})
+            return _FakeResponse(
+                200,
+                {
+                    "data": [
+                        {
+                            "id": "claude-new",
+                            "display_name": "Claude New",
+                            "max_input_tokens": 345678,
+                            "capabilities": {
+                                "thinking": {"supported": True},
+                                "image_input": {"supported": True},
+                                "effort": {"xhigh": {"supported": True}},
+                            },
+                        },
+                        {"id": "claude-old", "lifecycle": "retired"},
+                    ],
+                    "has_more": True,
+                    "last_id": "claude-new",
+                },
+            )
+
+    monkeypatch.setattr(app_module.httpx, "AsyncClient", Client)
+    response = TestClient(app).post(
+        "/api/provider-models", json={"provider": "anthropic", "api_key": "test-key"}
+    )
+    assert response.status_code == 200
+    models = {m["id"]: m for m in response.json()}
+    assert len(models) == len(response.json())
+    assert "anthropic/claude-old" not in models
+    assert "anthropic/claude-fable-5-2" in models
+    assert models["anthropic/claude-opus-5-5"]["supports_vision"]
+    new = models["anthropic/claude-new"]
+    assert new["name"] == "Claude New"
+    assert new["context_window"] == 345678
+    assert new["supports_reasoning"] and new["supports_xhigh_reasoning"]
+    assert new["supports_vision"]
+
+
+def test_anthropic_discovery_falls_back_on_error(monkeypatch):
+    class Client(_FakeAsyncClient):
+        async def get(self, url, headers, params):
+            return _FakeResponse(503, {})
+
+    monkeypatch.setattr(app_module.httpx, "AsyncClient", Client)
+    models = asyncio.run(app_module.fetch_anthropic_models("test"))
+    assert models == app_module.ANTHROPIC_MODELS

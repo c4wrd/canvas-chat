@@ -43,10 +43,12 @@ RATING_RULES: list[tuple[str, int, int, int]] = [
     (r"flash-lite", 1, 2, 5),
     (r"flash", 1, 3, 5),
     (r"gemini-4", 3, 5, 3),
+    (r"gemini-helium", 2, 4, 4),
     (r"gemini-[\d.]+-pro", 3, 4, 3),
     # Open-weight models served by Groq / GitHub / OpenRouter
     (r"gpt-oss-120b", 1, 3, 5),
     (r"gpt-oss-20b", 1, 2, 5),
+    (r"qwen3\.8-27b", 1, 3, 5),
     (r"deepseek.*r1", 1, 4, 2),
     (r"llama-3\.3-70b", 1, 3, 4),
 ]

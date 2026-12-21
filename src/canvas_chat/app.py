@@ -686,6 +686,15 @@ class CommitteeRequest(BaseModel):
 MODEL_REGISTRY: list[dict] = [
     # OpenAI
     {
+        "id": "openai/gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "provider": "OpenAI",
+        "context_window": 1050000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "openai/gpt-6.2-astra",
         "name": "GPT-6.2 Astra",
         "provider": "OpenAI",
@@ -923,6 +932,15 @@ MODEL_REGISTRY: list[dict] = [
     },
     # Google
     {
+        "id": "gemini/gemini-helium",
+        "name": "Gemini Helium",
+        "provider": "Google",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "gemini/gemini-4-neon",
         "name": "Gemini 4 Neon",
         "provider": "Google",
@@ -1038,6 +1056,14 @@ MODEL_REGISTRY: list[dict] = [
     },
     # Groq
     {
+        "id": "groq/qwen/qwen3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "provider": "Groq",
+        "context_window": 131072,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
         "id": "groq/openai/gpt-oss-120b",
         "name": "GPT-OSS 120B",
         "provider": "Groq",
@@ -1083,6 +1109,23 @@ MODEL_REGISTRY: list[dict] = [
         "context_window": 64000,
     },
     # OpenRouter (aggregates many upstream providers behind one API)
+    {
+        "id": "openrouter/google/gemini-helium",
+        "name": "Gemini Helium (via OpenRouter)",
+        "provider": "OpenRouter",
+        "context_window": 1048576,
+        "supports_reasoning": True,
+        "supports_vision": True,
+    },
+    {
+        "id": "openrouter/openai/gpt-6.3-astra",
+        "name": "GPT-6.3 Astra (via OpenRouter)",
+        "provider": "OpenRouter",
+        "context_window": 1050000,
+        "supports_reasoning": True,
+        "supports_xhigh_reasoning": True,
+        "supports_vision": True,
+    },
     {
         "id": "openrouter/openai/gpt-6-sol",
         "name": "GPT-6 Sol (via OpenRouter)",
@@ -1345,6 +1388,7 @@ async def fetch_ollama_models() -> list[dict]:
 
 # Provider-specific model fetching functions
 PROVIDER_ENDPOINTS = {
+    "anthropic": "https://api.anthropic.com/v1/models",
     "openai": "https://api.openai.com/v1/models",
     "groq": "https://api.groq.com/openai/v1/models",
     "github": "https://models.inference.ai.azure.com/models",
@@ -1389,6 +1433,7 @@ KNOWN_CONTEXT_WINDOWS = {
     "claude-3.5": 200000,
     "claude-sonnet-4": 200000,
     "claude-opus-4": 200000,
+    "gemini-helium": 1048576,
     "gemini-4": 1048576,
     "gemini-3": 1048576,
     "gemini-2.5": 1048576,
@@ -1452,6 +1497,7 @@ def is_chat_model(model_id: str) -> bool:
         "gpt-3.5",
         "gpt-4",
         "gpt-5",
+        "gpt-6",
         "gpt-oss",
         "chatgpt",
         "claude",
@@ -1460,6 +1506,8 @@ def is_chat_model(model_id: str) -> bool:
         "mixtral",
         "deepseek",
         "qwen",
+        "minimax-m",
+        "muse-spark",
         "compound",  # Groq compound models
     ]
     # Exclude non-chat models
@@ -1682,139 +1730,59 @@ async def fetch_google_models(api_key: str) -> list[dict]:
     return []
 
 
-# Anthropic doesn't have a models list API, so we use a static list
-ANTHROPIC_MODELS = [
-    {
-        "id": "anthropic/claude-fable-5-2",
-        "name": "Claude Fable 5.2",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-fable-5-1",
-        "name": "Claude Fable 5.1",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-fable-5",
-        "name": "Claude Fable 5",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-5-5",
-        "name": "Claude Opus 5.5",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-5",
-        "name": "Claude Opus 5",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-4-8",
-        "name": "Claude Opus 4.8",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-4-7",
-        "name": "Claude Opus 4.7",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-4-6",
-        "name": "Claude Opus 4.6",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-sonnet-5-5",
-        "name": "Claude Sonnet 5.5",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-sonnet-5",
-        "name": "Claude Sonnet 5",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-sonnet-4-6",
-        "name": "Claude Sonnet 4.6",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-haiku-5-5",
-        "name": "Claude Haiku 5.5",
-        "provider": "Anthropic",
-        "context_window": 1000000,
-        "supports_reasoning": True,
-        "supports_xhigh_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-haiku-4-5",
-        "name": "Claude Haiku 4.5",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-    {
-        "id": "anthropic/claude-opus-4-5",
-        "name": "Claude Opus 4.5 (deprecated)",
-        "provider": "Anthropic",
-        "context_window": 200000,
-        "supports_reasoning": True,
-        "supports_vision": True,
-    },
-]
+ANTHROPIC_MODELS = [m for m in MODEL_REGISTRY if m["provider"] == "Anthropic"]
 
 
 async def fetch_anthropic_models(api_key: str) -> list[dict]:
-    """Return static Anthropic models (no list API available)."""
-    # Verify the API key is valid by checking format
-    if api_key and api_key.startswith("sk-ant-"):
-        return ANTHROPIC_MODELS
-    return []
+    """Discover Claude releases, retaining registry defaults when offline."""
+    models = []
+    params = {"limit": "100"}
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            while True:
+                response = await client.get(
+                    PROVIDER_ENDPOINTS["anthropic"],
+                    headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+                    params=params,
+                )
+                if response.status_code != 200:
+                    break
+                page = response.json()
+                for item in page.get("data", []):
+                    model_id = item.get("id", "")
+                    if (
+                        not model_id.startswith("claude-")
+                        or item.get("lifecycle") == "retired"
+                    ):
+                        continue
+                    model = {
+                        "id": f"anthropic/{model_id}",
+                        "name": item.get("display_name") or model_id,
+                        "provider": "Anthropic",
+                        "context_window": item.get("max_input_tokens")
+                        or get_context_window(model_id),
+                    }
+                    capabilities = item.get("capabilities") or {}
+                    effort = capabilities.get("effort") or {}
+                    for flag, capability in (
+                        ("supports_reasoning", capabilities.get("thinking")),
+                        ("supports_xhigh_reasoning", effort.get("xhigh")),
+                        ("supports_vision", capabilities.get("image_input")),
+                    ):
+                        if capability and "supported" in capability:
+                            model[flag] = capability["supported"]
+                    models.append(model)
+                cursor = page.get("last_id")
+                if (
+                    not page.get("has_more")
+                    or not cursor
+                    or cursor == params.get("after_id")
+                ):
+                    break
+                params["after_id"] = cursor
+    except (httpx.RequestError, ValueError) as e:
+        logger.warning(f"Failed to fetch Anthropic models: {e}")
+    return models or [model.copy() for model in ANTHROPIC_MODELS]
 
 
 def _enrich_model_capabilities(model: dict, registry_by_id: dict) -> None:

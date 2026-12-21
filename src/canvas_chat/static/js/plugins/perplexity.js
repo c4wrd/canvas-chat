@@ -133,9 +133,11 @@ class PerplexityFeature extends FeaturePlugin {
                                     <option value="anthropic/claude-opus-5-5">Claude Opus 5.5</option>
                                     <option value="anthropic/claude-sonnet-5-5">Claude Sonnet 5.5</option>
                                     <option value="anthropic/claude-haiku-5-5">Claude Haiku 5.5</option>
+                                    <option value="openai/gpt-6.3-astra">GPT-6.3 Astra</option>
                                     <option value="openai/gpt-6.2-astra">GPT-6.2 Astra</option>
                                     <option value="openai/gpt-6.2-sol">GPT-6.2 Sol</option>
                                     <option value="openai/gpt-6-luna">GPT-6 Luna</option>
+                                    <option value="google/gemini-helium">Gemini Helium</option>
                                     <option value="google/gemini-4-neon">Gemini 4 Neon</option>
                                     <option value="google/gemini-4-hydrogen">Gemini 4 Hydrogen</option>
                                     <option value="google/gemini-3.8-flash">Gemini 3.8 Flash</option>
